@@ -1,0 +1,85 @@
+# Changes compared with version 1
+
+Version 1 is the original course project in `../dependency-risk-analyser/` (left unchanged).
+This file lists every behaviour that is different in version 2, and why.
+Sections are added per phase.
+
+## Phase 1: correctness and foundations
+
+### Bugs fixed (each one has a regression test that failed on version 1)
+
+| # | Version 1 behaviour | Version 2 | Test |
+|---|---|---|---|
+| 1 | `Version` used `Integer.parseInt`; a part like `20240101123456` threw `NumberFormatException`, and the loader only caught `InvalidPomException`, so **one odd pom killed the whole scan**. | Version parts are `BigInteger`. The loader catches *any* `RuntimeException` per file and turns it into a warning. A fuzz test feeds 40 sets of random garbage poms through the loader and the full analysis. | `VersionTest.hugeNumbersDoNotCrash…`, `ProjectLoaderTest.hugeVersionNumberDoesNotKillTheScan`, `ProjectLoaderTest.randomGarbageNeverThrows` |
+| 1b | Qualifiers were compared alphabetically: `SP` < release, `-jre` / `-android` counted as pre-releases, `.RELEASE` / `.Final` / `.GA` differed from the plain number. | Maven ordering: `alpha < beta < milestone < rc < snapshot < release < sp`, with the aliases `a`, `b`, `m`, `cr`. `jre`, `android`, `final`, `ga` and `release` mean "release", so `5.3.18.RELEASE == 5.3.18` and `31.1-jre == 31.1-android`. Version ranges like `[1.0,2.0)` are parsed explicitly instead of being treated as versions. | `VersionTest.mavenQualifierOrder`, `releaseWordsMeanRelease`, `guavaFlavoursAreTheSameRelease`, `versionRangesWork` |
+| 2 | Only the pom's own `<properties>` were used. `${lib.v}` defined in the parent gave a **false "Missing version"**. | An effective model is built through the whole parent chain: `relativePath` → scanned set → local repository. It merges properties top-down (child wins) and adds `project.*` / `project.parent.*`. It also merges `dependencyManagement` from parents, including property references, plus `scope=import` BOMs and dependencies declared in parents. Each version remembers where it came from ("property lib.v from parent org.acme:parent"). | `PomParserTest.propertyFromParentResolvesInChild`, `managedVersionWithPropertyInParentIsUsed`, `childOverridesParentPropertyAndGrandparentsWork`, `parentFromLocalRepositoryAndBomImport` |
+| 3 | A recursive DFS recorded one cycle per back edge: with A→B, A→C, B→C, C→A it reported A→B→C→A but **missed A→C→A**. It also produced one duplicate finding per member. | Iterative Tarjan finds the strongly connected components, and Johnson's algorithm lists every elementary cycle inside each one. Listing stops at 200 cycles per SCC, with a warning. There is **one finding per SCC**, listing its members and cycles. Both algorithms use explicit stacks: a 20,000-project chain, and a ring of 20,000, run in well under a second. | `RiskRulesTest.findsEveryElementaryCycle`, `GraphAlgorithmsTest.*` |
+| 4 | The vulnerability "database" had 10 hard-coded "older than X" entries, some of them wrong: log4j-core **2.17.1** was listed as the Log4Shell fix, so 2.16.0 was a false positive. | `vuln/builtin-vulnerabilities.json` has 16 entries with affected ranges `[introduced, fixed)` per branch, CVSS score and vector, aliases, references and a CISA KEV flag. Every entry was checked against OSV.dev (see the table below). | `VulnerabilityDatabaseTest.*` |
+| 5 | Test-scope dependencies counted fully by default (`junit 4.12 <scope>test</scope>` was a full finding). | Test, provided and system scopes are left out of cycles, blast radius and SPOF by default. Their vulnerability findings are kept but weighted ×0.25 (`TestScopePolicy`: INCLUDE / DOWNWEIGHT / EXCLUDE, CLI `--test-scope`). | `RiskRulesTest.testScopePolicy`, `testScopedInternalDependencyIsNotACycle` |
+| 6a | `Files.walk(maxDepth 6)` silently skipped deeper folders. | Default depth is 12 (`--max-depth`), and a warning names how many folders were not scanned. `target/`, `build/`, `.git/`, `node_modules/` and similar folders are skipped. | `ProjectLoaderTest.tooDeepFoldersAreWarnedAbout`, `buildFoldersAreIgnored` |
+| 6b | A duplicate project key was dropped with a vague warning. | The warning names both files and both versions; the newer version is kept. | `ProjectLoaderTest.duplicateKeysAreReportedWithBothVersions` |
+| 6c | `GraphPanel` ran the layout and `findCycles()` on every repaint. | The cycle edges are cached per report, and the layout is recomputed only when the size or the library toggle changes. The graph caches its SCCs and cycles (lazily, thread-safe). | (UI) |
+| 6d | Mutable singletons were read by rules on a worker thread while the GUI wrote them, with no synchronisation. Listener calls were marshalled to the EDT ad hoc. | Rules get an immutable `AnalysisConfig` (Builder) through the constructor. `AppSettings` is only GUI preferences (volatile fields) and is turned into a snapshot config per run. `SwingAnalysisListener` moves *all* callbacks to the EDT in one place. Listener lists are `CopyOnWriteArrayList`. | `RiskRulesTest.testScopePolicy` (config injection) |
+| 6e | A `<parent>` loop between poms was not considered. | It is detected and reported as a warning. | `ProjectLoaderTest.parentLoopDoesNotHang` |
+
+### Vulnerability database: verified against OSV.dev (December 2026)
+
+| Library | CVE | Version 1 said | Verified data used now |
+|---|---|---|---|
+| log4j-core | CVE-2021-44228 (Log4Shell) | fixed in 2.17.1 | fixed in **2.15.0**. Backports 2.12.2 (Java 7) and 2.3.1 (Java 6). Introduced in 2.0-beta9. CVSS 10.0, KEV |
+| log4j-core | CVE-2021-45046 | (not listed) | fixed in 2.16.0 / 2.12.2 / 2.3.1, CVSS 9.0, KEV |
+| log4j-core | CVE-2021-45105 | (not listed) | fixed in 2.17.0 / 2.12.3 / 2.3.1, HIGH, CVSS 8.6 (OSV/GHSA vector; NVD now lists 5.9) |
+| log4j-core | CVE-2021-44832 | (not listed) | introduced 2.0-beta7, fixed in 2.17.1 / 2.12.4 / 2.3.2, CVSS 6.6. This is where "2.17.1" really belongs |
+| h2 | CVE-2021-42392 | fixed in 2.1.210 | **[1.1.100, 2.0.206)**, CVSS 9.8 |
+| h2 | CVE-2022-23221 | (merged into the one above) | fixed in 2.1.210, CVSS 9.8 |
+| jackson-databind | CVE-2022-42003 / 42004 | one entry, single fix | per branch: 2.12.7.1 and 2.13.4.2 (42003); 2.12.7.1 and 2.13.4 (42004) |
+| junit | CVE-2020-15250 | LOW | **MEDIUM** (OSV: MODERATE), [4.7, 4.13.1) |
+| spring-beans | CVE-2022-22965 (Spring4Shell) | fixed in 5.3.18 | 5.2.20.RELEASE (5.2.x branch) and 5.3.18; KEV |
+| guava | CVE-2023-2976 / CVE-2020-8908 | one entry | two entries, both fixed in 32.0.0 per OSV (the 30.0 fix for CVE-2020-8908 was incomplete): MEDIUM 5.5 and LOW 3.3 |
+
+The other entries (commons-text CVE-2022-42889, snakeyaml CVE-2022-1471, commons-collections CVE-2015-7501,
+mysql-connector CVE-2022-21363) matched OSV and were kept, with added ranges, CVSS scores and references.
+
+### Rule behaviour changes
+
+- **Circular dependency:** one finding per group of tangled projects (SCC) instead of one per member. The fix text names concrete edges to cut, from a greedy feedback-arc-set heuristic.
+- **Single point of failure** also covers external libraries used by ≥70% of projects (and at least 3). Such a finding is LOW, or MEDIUM when the library is also vulnerable. These findings have no single project, so the table shows "(all projects)".
+- **Missing version:**
+  - a version *range* is reported as "not pinned";
+  - when the parent pom isn't available (e.g. `spring-boot-starter-parent` without a local repository), a missing version is LOW "unverifiable" instead of MEDIUM, because it is very probably managed there.
+- **Version conflict:** only the projects on an older version are flagged, and the newest version is suggested. Version 1 flagged every user.
+- **Vulnerable library:** each finding carries a structured CVE, version, fix version on the *same* branch, CVSS and scope. A CISA KEV ("known exploited") entry bumps severity by one level.
+
+### Structured findings
+
+`RiskFinding` now has a `ruleId`, `severity`, `projectKey`, `relatedProjects`, `libraryKey`, `version`, `fixVersion`, `cveId`, `cvss`, `scope`, `evidencePath` (e.g. `app → core → log4j-core 2.14.1`), `problem`, `fix`, `weightFactor` and a stable 16-hex **fingerprint**.
+- The fingerprint is a hash of rule, project, library, version and CVE, not of the wording, so it survives text changes.
+- It is used for de-duplication, suppressions and baselines.
+
+### New scoring model (version 1: additive points 5/12/25/40, capped at 100)
+
+| | Version 1 | Version 2 |
+|---|---|---|
+| own risk | Σ points, capped at 100. Three criticals scored the same as five | `100·(1−e^(−Σw/20))` with w = 1/3/7/15 per severity × weight factor (×0.25 test scope, ×1.5 known exploited, ÷√n for findings shared by n projects). Saturating, so 3 and 5 criticals differ |
+| dependencies | ignored | **inherited risk** = 0.5 × worst `combine(own, inherited)` over internal dependencies outside the project's own loop |
+| blast radius | shown, not used | **criticality**: score × (1 + 0.3 × blastRadius/(n−1)) |
+| overall | plain average | 0.5 × max + 0.5 × mean weighted by (1 + blast radius). One disaster among 20 clean projects is no longer hidden |
+
+`combine(a, b) = 100 − (100−a)(100−b)/100` (probabilistic OR).
+
+### Sample results: version 1 vs version 2
+
+| Sample | Version 1 | Version 2 | Why |
+|---|---|---|---|
+| sample1-healthy-shop | 0, no findings | 0, no findings | unchanged |
+| sample2-circular-banking | overall 42; 3 CRITICAL + 2 HIGH cycle findings | overall **56**; 1 CRITICAL + 1 HIGH cycle finding (one per loop). Accounts/Payments/Notifications 57, Loans 45, Credit Score 42 | one finding per SCC; Loans and Credit Score now inherit risk from the Accounts loop; overall is no longer a plain average |
+| sample3-vulnerable-hospital | overall 70; 13 findings (5 CRITICAL) | overall **89**; 19 findings (7 CRITICAL) | Log4Shell's companion CVEs (45046, 45105, 44832) and the two H2 CVEs are now separate, correct entries; Reports Service inherits Patient Service's risk |
+| sample4-college-erp | overall 11; ERP Core HIGH SPOF; legacy-fees skipped | overall **39**; ERP Core HIGH SPOF (6 affected); legacy-fees skipped with a warning | projects that depend on ERP Core inherit part of its risk; overall = blend of max and mean |
+
+Phase 2 changes these numbers once more (transitive resolution); see the next section.
+
+### Removed or renamed
+
+- `RiskFinding(String, Severity, String, String, String)` still exists for compatibility, but the Builder is preferred.
+- `AppSettings` no longer holds analysis thresholds read by rules; use `AnalysisConfig`.
+- `GraphPanel.findCycles()` per repaint is gone.

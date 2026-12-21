@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.bharatbank</groupId>
+    <artifactId>loans</artifactId>
+    <version>1.0.0</version>
+    <name>Loans</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.bharatbank</groupId>
+            <artifactId>accounts</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.bharatbank</groupId>
+            <artifactId>credit-score</artifactId>
+            <version>0.9.0-SNAPSHOT</version>
+        </dependency>
+    </dependencies>
+</project>

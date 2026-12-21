@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.shopkart</groupId>
+    <artifactId>shop-web</artifactId>
+    <version>1.2.0</version>
+    <name>Shop Web</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.shopkart</groupId>
+            <artifactId>shop-api</artifactId>
+            <version>1.2.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.shopkart</groupId>
+            <artifactId>shop-common</artifactId>
+            <version>1.2.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>2.0.9</version>
+        </dependency>
+    </dependencies>
+</project>

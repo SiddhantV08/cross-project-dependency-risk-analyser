@@ -1,0 +1,320 @@
+package com.cpdra.ui;
+
+import com.cpdra.analysis.AnalysisListener;
+import com.cpdra.analysis.ProjectScore;
+import com.cpdra.analysis.RiskLevel;
+import com.cpdra.analysis.RiskReport;
+import com.cpdra.analysis.RiskAnalyzer;
+import com.cpdra.export.ReportExporter;
+import com.cpdra.model.Dependency;
+import com.cpdra.risk.RiskFinding;
+import com.cpdra.risk.Severity;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JToolBar;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableCellRenderer;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * The main window. It listens to the analyser and refreshes every tab when a report arrives.
+ *
+ * Design pattern: Observer (implements AnalysisListener).
+ * OOM concepts: inheritance (extends JFrame), interface implementation, composition (has panels and tables).
+ */
+public class MainWindow extends JFrame implements AnalysisListener {
+
+    private final com.cpdra.analysis.AnalysisListener edtListener = new SwingAnalysisListener(this);
+
+    private final ProjectTableModel projectModel = new ProjectTableModel();
+    private final RiskTableModel riskModel = new RiskTableModel();
+    private final JTable projectTable = new JTable(projectModel);
+    private final JTable riskTable = new JTable(riskModel);
+    private final JTextArea detailsArea = new JTextArea();
+    private final JTextArea warningsArea = new JTextArea();
+    private final GraphPanel graphPanel = new GraphPanel();
+    private final JTabbedPane tabs = new JTabbedPane();
+    private final JLabel summaryLabel = new JLabel("Open a folder that contains pom.xml files to begin.");
+    private final JComboBox<String> sampleBox = new JComboBox<>();
+    private final JButton exportButton = new JButton("Export report...");
+
+    private RiskReport currentReport;
+
+    public MainWindow() {
+        super("Cross-Project Dependency Risk Analyser");
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setSize(new Dimension(1180, 760));
+        setLocationRelativeTo(null);
+        buildLayout();
+    }
+
+    private void buildLayout() {
+        // Toolbar
+        JToolBar bar = new JToolBar();
+        bar.setFloatable(false);
+        JButton openButton = new JButton("Open folder...");
+        openButton.addActionListener(e -> chooseFolder());
+        bar.add(openButton);
+        bar.addSeparator();
+
+        bar.add(new JLabel(" Sample: "));
+        fillSampleBox();
+        sampleBox.setMaximumSize(new Dimension(260, 28));
+        bar.add(sampleBox);
+        JButton loadSample = new JButton("Load sample");
+        loadSample.addActionListener(e -> {
+            Object s = sampleBox.getSelectedItem();
+            if (s != null) startAnalysis(findSamplesFolder().resolve(s.toString()));
+        });
+        bar.add(loadSample);
+        bar.addSeparator();
+
+        exportButton.setEnabled(false);
+        exportButton.addActionListener(e -> exportReport());
+        bar.add(exportButton);
+        bar.addSeparator();
+
+        JCheckBox showLibs = new JCheckBox("Show libraries in graph");
+        showLibs.addActionListener(e -> graphPanel.setShowLibraries(showLibs.isSelected()));
+        bar.add(showLibs);
+
+        // Summary strip
+        JPanel summary = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 8));
+        summary.setBackground(UiColors.HEADER);
+        summaryLabel.setForeground(Color.WHITE);
+        summaryLabel.setFont(summaryLabel.getFont().deriveFont(Font.BOLD, 14f));
+        summary.add(summaryLabel);
+
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(bar, BorderLayout.NORTH);
+        top.add(summary, BorderLayout.SOUTH);
+
+        // Projects tab: table on top, details of the selected project below
+        setUpTable(projectTable, 6, true);
+        projectTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) showDetails(projectModel.getRow(projectTable.getSelectedRow()));
+        });
+        detailsArea.setEditable(false);
+        detailsArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        detailsArea.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        JSplitPane projectsTab = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
+                new JScrollPane(projectTable), new JScrollPane(detailsArea));
+        projectsTab.setResizeWeight(0.4);
+
+        // Risks tab
+        setUpTable(riskTable, 0, false);
+        riskTable.getColumnModel().getColumn(0).setMaxWidth(90);
+        riskTable.getColumnModel().getColumn(3).setPreferredWidth(420);
+        riskTable.getColumnModel().getColumn(4).setPreferredWidth(320);
+
+        warningsArea.setEditable(false);
+        warningsArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+
+        tabs.addTab("Projects", projectsTab);
+        tabs.addTab("Dependency graph", graphPanel);
+        tabs.addTab("All risks", new JScrollPane(riskTable));
+        tabs.addTab("Warnings", new JScrollPane(warningsArea));
+
+        getContentPane().setLayout(new BorderLayout());
+        getContentPane().add(top, BorderLayout.NORTH);
+        getContentPane().add(tabs, BorderLayout.CENTER);
+    }
+
+    /** Colours a table row by its level/severity column. */
+    private void setUpTable(JTable table, int colourColumn, boolean isLevel) {
+        table.setRowHeight(26);
+        table.setAutoCreateRowSorter(true);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
+                                                           boolean focus, int row, int column) {
+                Component c = super.getTableCellRendererComponent(t, value, selected, focus, row, column);
+                if (!selected) {
+                    String key = String.valueOf(t.getValueAt(row, colourColumn));
+                    Color base = isLevel ? UiColors.of(RiskLevel.valueOf(key)) : UiColors.of(Severity.valueOf(key));
+                    c.setBackground(column == colourColumn ? base : UiColors.light(base));
+                    c.setForeground(column == colourColumn ? Color.WHITE : Color.BLACK);
+                }
+                return c;
+            }
+        });
+        table.setDefaultRenderer(Integer.class, table.getDefaultRenderer(Object.class));
+    }
+
+    // ---------- actions ----------
+
+    private void chooseFolder() {
+        JFileChooser chooser = new JFileChooser(findSamplesFolder().toFile());
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        chooser.setDialogTitle("Choose a folder that contains projects with pom.xml files");
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            startAnalysis(chooser.getSelectedFile().toPath());
+        }
+    }
+
+    /** Runs the analysis in the background so the window does not freeze. */
+    public void startAnalysis(Path folder) {
+        summaryLabel.setText("Analysing " + folder.getFileName() + " ...");
+        // A fresh analyser with an immutable snapshot of the current settings for every run
+        RiskAnalyzer analyzer = RiskAnalyzer.withDefaultRules(com.cpdra.config.AppSettings.getInstance().toAnalysisConfig());
+        analyzer.addListener(edtListener);
+        new SwingWorker<RiskReport, Void>() {
+            @Override
+            protected RiskReport doInBackground() {
+                return analyzer.analyzeFolder(folder);
+            }
+        }.execute();
+    }
+
+    /** Same as startAnalysis but waits for the result. Used by tests and screenshots. */
+    public RiskReport analyseNow(Path folder) {
+        return RiskAnalyzer.withDefaultRules(com.cpdra.config.AppSettings.getInstance().toAnalysisConfig())
+                .analyzeFolder(folder);
+    }
+
+    public void selectTab(int index) {
+        tabs.setSelectedIndex(index);
+    }
+
+    private void exportReport() {
+        if (currentReport == null) return;
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File("dependency-risk-report.html"));
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter("Web page (*.html)", "html"));
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter("CSV spreadsheet (*.csv)", "csv"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+
+        Path file = chooser.getSelectedFile().toPath();
+        try {
+            ReportExporter.forFile(file).export(currentReport, file);
+            JOptionPane.showMessageDialog(this, "Report saved to\n" + file);
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "Could not save: " + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void showDetails(ProjectScore s) {
+        if (s == null) {
+            detailsArea.setText("");
+            return;
+        }
+        StringBuilder t = new StringBuilder();
+        t.append(s.getProject().getName()).append("   [").append(s.getProject().getKey()).append(":")
+         .append(s.getProject().getVersion()).append("]\n");
+        t.append("File: ").append(s.getProject().getSourceFile()).append("\n");
+        t.append("Score: ").append(s.getScore()).append("/100  (").append(s.getLevel()).append(")  = ")
+         .append(s.breakdown()).append("\n")
+         .append("Projects affected if it breaks: ").append(s.getAffectedProjects()).append("\n\n");
+
+        t.append("Dependencies:\n");
+        for (Dependency d : s.getProject().getDependencies()) {
+            boolean internal = currentReport.getGraph().isInternal(d.getKey());
+            t.append("  ").append(internal ? "[internal] " : "           ").append(d.getKey()).append("  ")
+             .append(d.hasVersion() ? d.getVersion().getText() : "(no version)")
+             .append(d.isVersionFromParent() ? "  (from parent)" : "")
+             .append("  scope=").append(d.getScope()).append("\n");
+        }
+        t.append("\nFindings:\n");
+        if (s.getFindings().isEmpty()) t.append("  None. Looks healthy.\n");
+        for (RiskFinding f : s.getFindings()) {
+            t.append("  [").append(f.getSeverity()).append("] ").append(f.getRuleName()).append(": ")
+             .append(f.getProblem()).append("\n      Fix: ").append(f.getFix()).append("\n");
+        }
+        detailsArea.setText(t.toString());
+        detailsArea.setCaretPosition(0);
+    }
+
+    // ---------- AnalysisListener (Observer) ----------
+
+    @Override
+    public void onAnalysisStarted(String sourceName, int projectCount) {
+        summaryLabel.setText("Analysing " + projectCount + " projects from " + sourceName + " ...");
+    }
+
+    @Override
+    public void onAnalysisFinished(RiskReport report) {
+        {
+            currentReport = report;
+            projectModel.setReport(report);
+            riskModel.setReport(report);
+            graphPanel.setReport(report);
+            exportButton.setEnabled(true);
+            for (int i = 0; i < sampleBox.getItemCount(); i++) {
+                if (sampleBox.getItemAt(i).equals(report.getSourceName())) sampleBox.setSelectedIndex(i);
+            }
+
+            Map<Severity, Integer> c = report.countBySeverity();
+            summaryLabel.setText(String.format(
+                    "%s  |  %d projects  |  overall score %d/100  |  critical %d   high %d   medium %d   low %d",
+                    report.getSourceName(), report.getScores().size(), report.getOverallScore(),
+                    c.get(Severity.CRITICAL), c.get(Severity.HIGH), c.get(Severity.MEDIUM), c.get(Severity.LOW)));
+
+            warningsArea.setText(report.getWarnings().isEmpty()
+                    ? "No warnings. Every pom.xml was read successfully."
+                    : String.join("\n", report.getWarnings()));
+            if (projectModel.getRowCount() > 0) projectTable.setRowSelectionInterval(0, 0);
+        }
+    }
+
+    @Override
+    public void onAnalysisFailed(String message) {
+        summaryLabel.setText("Analysis failed");
+        JOptionPane.showMessageDialog(this, message, "Error", JOptionPane.ERROR_MESSAGE);
+    }
+
+    // ---------- samples ----------
+
+    /** Looks for a "samples" folder next to where the app is run from. */
+    static Path findSamplesFolder() {
+        Path[] guesses = {Paths.get("samples"), Paths.get("..", "samples")};
+        for (Path p : guesses) {
+            if (Files.isDirectory(p)) return p.toAbsolutePath().normalize();
+        }
+        return Paths.get(".").toAbsolutePath().normalize();
+    }
+
+    private void fillSampleBox() {
+        Path samples = findSamplesFolder();
+        List<String> names = new ArrayList<>();
+        try (Stream<Path> list = Files.list(samples)) {
+            names = list.filter(Files::isDirectory).map(p -> p.getFileName().toString())
+                    .filter(n -> n.startsWith("sample")).sorted().collect(Collectors.toList());
+        } catch (IOException ignored) {
+            // no samples folder: the box just stays empty
+        }
+        for (String n : names) sampleBox.addItem(n);
+    }
+}

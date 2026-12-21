@@ -1,0 +1,93 @@
+package com.cpdra.analysis;
+
+import com.cpdra.config.AnalysisConfig;
+import com.cpdra.config.SuppressionFile;
+import com.cpdra.graph.DependencyGraph;
+import com.cpdra.risk.RiskFinding;
+import com.cpdra.risk.Severity;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+/** Everything one analysis run produced. Read-only once created. */
+public final class RiskReport {
+
+    private final Workspace workspace;
+    private final DependencyGraph graph;
+    private final AnalysisConfig config;
+    private final List<RiskFinding> findings;
+    private final List<SuppressionFile.Suppressed> suppressed;
+    private final List<ProjectScore> scores;
+    private final List<String> warnings;
+    private final int overallScore;
+    private final MonteCarloResult monteCarlo;
+    private final String vulnerabilitySource;
+    private final LocalDateTime createdAt = LocalDateTime.now();
+
+    public RiskReport(Workspace workspace, DependencyGraph graph, AnalysisConfig config, List<RiskFinding> findings,
+                      List<SuppressionFile.Suppressed> suppressed, List<ProjectScore> scores, List<String> warnings,
+                      int overallScore, MonteCarloResult monteCarlo, String vulnerabilitySource) {
+        this.workspace = workspace;
+        this.graph = graph;
+        this.config = config;
+        List<RiskFinding> sorted = new ArrayList<>(findings);
+        // worst first, then by project, then by fingerprint: a stable order makes reports diff-able
+        sorted.sort(Comparator.comparing(RiskFinding::getSeverity).reversed()
+                .thenComparing(f -> f.getProjectKey() == null ? "" : f.getProjectKey())
+                .thenComparing(RiskFinding::getRuleId)
+                .thenComparing(RiskFinding::getFingerprint));
+        this.findings = List.copyOf(sorted);
+        this.suppressed = List.copyOf(suppressed);
+        List<ProjectScore> sortedScores = new ArrayList<>(scores);
+        sortedScores.sort(Comparator.comparingInt(ProjectScore::getScore).reversed()
+                .thenComparing(s -> s.getProject().getName()));
+        this.scores = List.copyOf(sortedScores);
+        this.warnings = List.copyOf(warnings);
+        this.overallScore = overallScore;
+        this.monteCarlo = monteCarlo;
+        this.vulnerabilitySource = vulnerabilitySource;
+    }
+
+    public String getSourceName() { return workspace.getSourceName(); }
+    public Workspace getWorkspace() { return workspace; }
+    public DependencyGraph getGraph() { return graph; }
+    public AnalysisConfig getConfig() { return config; }
+    public List<RiskFinding> getFindings() { return findings; }
+    public List<SuppressionFile.Suppressed> getSuppressed() { return suppressed; }
+    public List<ProjectScore> getScores() { return scores; }
+    public List<String> getWarnings() { return warnings; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    /** Blend of the worst project and the weighted mean (docs/SCORING.md). */
+    public int getOverallScore() { return overallScore; }
+    public MonteCarloResult getMonteCarlo() { return monteCarlo; }
+    public String getVulnerabilitySource() { return vulnerabilitySource; }
+
+    public ProjectScore getScoreFor(String projectKey) {
+        for (ProjectScore s : scores) {
+            if (s.getProject().getKey().equals(projectKey)) return s;
+        }
+        return null;
+    }
+
+    public Map<Severity, Integer> countBySeverity() {
+        Map<Severity, Integer> counts = new EnumMap<>(Severity.class);
+        for (Severity s : Severity.values()) counts.put(s, 0);
+        for (RiskFinding f : findings) counts.merge(f.getSeverity(), 1, Integer::sum);
+        return counts;
+    }
+
+    /** The worst severity among the findings, or null if there are none. */
+    public Severity worstSeverity() {
+        Severity worst = null;
+        for (RiskFinding f : findings) if (worst == null || f.getSeverity().isAtLeast(worst)) worst = f.getSeverity();
+        return worst;
+    }
+
+    public long countProjectsAt(RiskLevel level) {
+        return scores.stream().filter(s -> s.getLevel() == level).count();
+    }
+}

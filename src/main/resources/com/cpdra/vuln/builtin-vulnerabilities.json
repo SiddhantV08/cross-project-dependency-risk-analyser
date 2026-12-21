@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "verified": "2026-12-21: every range, severity and CVSS vector checked against OSV.dev; knownExploited checked against the CISA KEV catalogue",
+  "entries": [
+    {
+      "library": "org.apache.logging.log4j:log4j-core", "id": "CVE-2021-44228", "aliases": ["GHSA-jfh8-c2jp-5v3q"],
+      "severity": "CRITICAL", "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H", "knownExploited": true,
+      "affected": [{"introduced": "2.0-beta9", "fixed": "2.3.1"}, {"introduced": "2.4", "fixed": "2.12.2"}, {"introduced": "2.13.0", "fixed": "2.15.0"}],
+      "summary": "Log4Shell: remote code execution through JNDI lookups in log messages",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2021-44228", "https://osv.dev/vulnerability/GHSA-jfh8-c2jp-5v3q"]
+    },
+    {
+      "library": "org.apache.logging.log4j:log4j-core", "id": "CVE-2021-45046", "aliases": ["GHSA-7rjr-3q55-vv33"],
+      "severity": "CRITICAL", "cvssVector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H", "knownExploited": true,
+      "affected": [{"introduced": "0", "fixed": "2.3.1"}, {"introduced": "2.4.0", "fixed": "2.12.2"}, {"introduced": "2.13.0", "fixed": "2.16.0"}],
+      "summary": "Incomplete fix for Log4Shell: remote code execution with non-default Thread Context patterns",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2021-45046", "https://osv.dev/vulnerability/GHSA-7rjr-3q55-vv33"]
+    },
+    {
+      "library": "org.apache.logging.log4j:log4j-core", "id": "CVE-2021-45105", "aliases": ["GHSA-p6xc-xr62-6r2g"],
+      "severity": "HIGH", "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:N/I:N/A:H",
+      "affected": [{"introduced": "0", "fixed": "2.3.1"}, {"introduced": "2.4.0", "fixed": "2.12.3"}, {"introduced": "2.13.0", "fixed": "2.17.0"}],
+      "summary": "Denial of service through uncontrolled recursion in self-referential lookups",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2021-45105", "https://osv.dev/vulnerability/GHSA-p6xc-xr62-6r2g"]
+    },
+    {
+      "library": "org.apache.logging.log4j:log4j-core", "id": "CVE-2021-44832", "aliases": ["GHSA-8489-44mv-ggj8"],
+      "severity": "MEDIUM", "cvssVector": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:H/A:H",
+      "affected": [{"introduced": "2.0-beta7", "fixed": "2.3.2"}, {"introduced": "2.4", "fixed": "2.12.4"}, {"introduced": "2.13.0", "fixed": "2.17.1"}],
+      "summary": "Remote code execution when an attacker can change the logging configuration (JDBC Appender)",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2021-44832", "https://osv.dev/vulnerability/GHSA-8489-44mv-ggj8"]
+    },
+    {
+      "library": "com.fasterxml.jackson.core:jackson-databind", "id": "CVE-2022-42003", "aliases": ["GHSA-jjjh-jjxp-wpff"],
+      "severity": "HIGH", "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "affected": [{"introduced": "2.4.0-rc1", "fixed": "2.12.7.1"}, {"introduced": "2.13.0", "fixed": "2.13.4.2"}],
+      "summary": "Denial of service through deeply nested arrays (UNWRAP_SINGLE_VALUE_ARRAYS)",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2022-42003", "https://osv.dev/vulnerability/GHSA-jjjh-jjxp-wpff"]
+    },
+    {
+      "library": "com.fasterxml.jackson.core:jackson-databind", "id": "CVE-2022-42004", "aliases": ["GHSA-rgv9-q543-rqg4"],
+      "severity": "HIGH", "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "affected": [{"introduced": "2.4.0-rc1", "fixed": "2.12.7.1"}, {"introduced": "2.13.0", "fixed": "2.13.4"}],
+      "summary": "Denial of service through deeply nested arrays in BeanDeserializer",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2022-42004", "https://osv.dev/vulnerability/GHSA-rgv9-q543-rqg4"]
+    },
+    {
+      "library": "org.apache.commons:commons-text", "id": "CVE-2022-42889", "aliases": ["GHSA-599f-7c49-w659"],
+      "severity": "CRITICAL", "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected": [{"introduced": "1.5", "fixed": "1.10.0"}],
+      "summary": "Text4Shell: remote code execution through string interpolation lookups",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2022-42889", "https://osv.dev/vulnerability/GHSA-599f-7c49-w659"]
+    },
+    {
+      "library": "org.springframework:spring-beans", "id": "CVE-2022-22965", "aliases": ["GHSA-36p3-wjmg-h94x"],
+      "severity": "CRITICAL", "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "knownExploited": true,
+      "affected": [{"introduced": "0", "fixed": "5.2.20.RELEASE"}, {"introduced": "5.3.0", "fixed": "5.3.18"}],
+      "summary": "Spring4Shell: remote code execution through data binding on JDK 9+",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2022-22965", "https://osv.dev/vulnerability/GHSA-36p3-wjmg-h94x"]
+    },
+    {
+      "library": "org.yaml:snakeyaml", "id": "CVE-2022-1471", "aliases": ["GHSA-mjmj-j48q-9wg2"],
+      "severity": "HIGH", "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:L",
+      "affected": [{"introduced": "0", "fixed": "2.0"}],
+      "summary": "Unsafe default Constructor lets untrusted YAML create arbitrary objects (code execution)",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2022-1471", "https://osv.dev/vulnerability/GHSA-mjmj-j48q-9wg2"]
+    },
+    {
+      "library": "commons-collections:commons-collections", "id": "CVE-2015-7501", "aliases": ["GHSA-fjq5-5j5f-mvxh"],
+      "severity": "CRITICAL", "cvssVector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected": [{"introduced": "0", "fixed": "3.2.2"}],
+      "summary": "Unsafe Java deserialization (InvokerTransformer gadget chain)",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2015-7501", "https://osv.dev/vulnerability/GHSA-fjq5-5j5f-mvxh"]
+    },
+    {
+      "library": "com.h2database:h2", "id": "CVE-2021-42392", "aliases": ["GHSA-h376-j262-vhq6"],
+      "severity": "CRITICAL", "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected": [{"introduced": "1.1.100", "fixed": "2.0.206"}],
+      "summary": "Remote code execution through JNDI in the H2 console",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2021-42392", "https://osv.dev/vulnerability/GHSA-h376-j262-vhq6"]
+    },
+    {
+      "library": "com.h2database:h2", "id": "CVE-2022-23221", "aliases": ["GHSA-45hx-wfhj-473x"],
+      "severity": "CRITICAL", "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected": [{"introduced": "0", "fixed": "2.1.210"}],
+      "summary": "Arbitrary code execution through a crafted JDBC URL in the H2 console",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2022-23221", "https://osv.dev/vulnerability/GHSA-45hx-wfhj-473x"]
+    },
+    {
+      "library": "com.google.guava:guava", "id": "CVE-2023-2976", "aliases": ["GHSA-7g45-4rm6-3mm3"],
+      "severity": "MEDIUM", "cvssVector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "affected": [{"introduced": "1.0", "fixed": "32.0.0-android"}],
+      "summary": "Temporary files and folders readable by other local users (FileBackedOutputStream)",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2023-2976", "https://osv.dev/vulnerability/GHSA-7g45-4rm6-3mm3"]
+    },
+    {
+      "library": "com.google.guava:guava", "id": "CVE-2020-8908", "aliases": ["GHSA-5mg8-w23w-74h3"],
+      "severity": "LOW", "cvssVector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+      "affected": [{"introduced": "0", "fixed": "32.0.0-android"}],
+      "summary": "Files.createTempDir() creates folders readable by other local users",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2020-8908", "https://osv.dev/vulnerability/GHSA-5mg8-w23w-74h3"]
+    },
+    {
+      "library": "mysql:mysql-connector-java", "id": "CVE-2022-21363", "aliases": ["GHSA-g76j-4cxx-23h9"],
+      "severity": "MEDIUM", "cvssVector": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:H/A:H",
+      "affected": [{"introduced": "0", "fixed": "8.0.28"}],
+      "summary": "A privileged attacker with network access can take over MySQL Connector/J",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2022-21363", "https://osv.dev/vulnerability/GHSA-g76j-4cxx-23h9"]
+    },
+    {
+      "library": "junit:junit", "id": "CVE-2020-15250", "aliases": ["GHSA-269g-pwp5-87pp"],
+      "severity": "MEDIUM", "cvssVector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:H/I:N/A:N",
+      "affected": [{"introduced": "4.7", "fixed": "4.13.1"}],
+      "summary": "TemporaryFolder rule creates files readable by other local users",
+      "references": ["https://nvd.nist.gov/vuln/detail/CVE-2020-15250", "https://osv.dev/vulnerability/GHSA-269g-pwp5-87pp"]
+    }
+  ]
+}
