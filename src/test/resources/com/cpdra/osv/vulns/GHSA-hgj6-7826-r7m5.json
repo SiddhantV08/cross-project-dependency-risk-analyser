@@ -1,0 +1,90 @@
+{
+ "id": "GHSA-hgj6-7826-r7m5",
+ "summary": "jackson-databind: InetSocketAddress deserialization triggers eager DNS resolution (SSRF)",
+ "aliases": [
+  "CVE-2026-54514"
+ ],
+ "modified": "2026-11-10T19:45:35.335928286Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
+  }
+ ],
+ "database_specific": {
+  "severity": "MODERATE"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.0.0"
+      },
+      {
+       "fixed": "2.18.8"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.19.0"
+      },
+      {
+       "fixed": "2.21.4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "tools.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "3.0.0"
+      },
+      {
+       "fixed": "3.1.4"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "WEB",
+   "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-hgj6-7826-r7m5"
+  },
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-54514"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/FasterXML/jackson-databind/pull/5951"
+  }
+ ]
+}

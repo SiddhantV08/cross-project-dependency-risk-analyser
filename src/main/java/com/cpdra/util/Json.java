@@ -148,6 +148,14 @@ public final class Json {
 
     // ---- small typed getters, so callers don't need casts everywhere ----
 
+    /** Builds an ordered map from key, value, key, value, ... */
+    public static Map<String, Object> map(Object... keysAndValues) {
+        if (keysAndValues.length % 2 != 0) throw new IllegalArgumentException("odd number of arguments");
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (int i = 0; i < keysAndValues.length; i += 2) m.put(String.valueOf(keysAndValues[i]), keysAndValues[i + 1]);
+        return m;
+    }
+
     @SuppressWarnings("unchecked")
     public static Map<String, Object> obj(Object map, String key) {
         Object v = map instanceof Map ? ((Map<String, Object>) map).get(key) : null;

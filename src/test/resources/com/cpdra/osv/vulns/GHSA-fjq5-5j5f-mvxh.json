@@ -1,0 +1,103 @@
+{
+ "id": "GHSA-fjq5-5j5f-mvxh",
+ "summary": "Deserialization of Untrusted Data in Apache commons collections",
+ "aliases": [
+  "CVE-2015-7501"
+ ],
+ "modified": "2024-02-17T05:22:18.562352Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "CRITICAL"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "commons-collections:commons-collections",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "3.2.2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.apache.commons:commons-collections4",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "4.1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.apache.servicemix.bundles:org.apache.servicemix.bundles.commons-collections",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "3.2.1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.apache.servicemix.bundles:org.apache.servicemix.bundles.collections-generic",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "4.01"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2015-7501"
+  },
+  {
+   "type": "WEB",
+   "url": "https://access.redhat.com/security/vulnerabilities/2059393"
+  },
+  {
+   "type": "WEB",
+   "url": "https://access.redhat.com/solutions/2045023"
+  }
+ ]
+}

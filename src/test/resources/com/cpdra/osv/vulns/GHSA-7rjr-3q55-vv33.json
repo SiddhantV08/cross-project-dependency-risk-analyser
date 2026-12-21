@@ -1,0 +1,166 @@
+{
+ "id": "GHSA-7rjr-3q55-vv33",
+ "summary": "Incomplete fix for Apache Log4j vulnerability",
+ "aliases": [
+  "CVE-2021-45046"
+ ],
+ "modified": "2026-10-02T20:30:05.438504645Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "CRITICAL"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "org.apache.logging.log4j:log4j-core",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.13.0"
+      },
+      {
+       "fixed": "2.16.0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.apache.logging.log4j:log4j-core",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.4.0"
+      },
+      {
+       "fixed": "2.12.2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.ops4j.pax.logging:pax-logging-log4j2",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "1.8.0"
+      },
+      {
+       "fixed": "1.9.2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.ops4j.pax.logging:pax-logging-log4j2",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "1.10.0"
+      },
+      {
+       "fixed": "1.10.8"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.ops4j.pax.logging:pax-logging-log4j2",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "1.11.0"
+      },
+      {
+       "fixed": "1.11.11"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.ops4j.pax.logging:pax-logging-log4j2",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.0.0"
+      },
+      {
+       "fixed": "2.0.12"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.apache.logging.log4j:log4j-core",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2.3.1"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-45046"
+  },
+  {
+   "type": "WEB",
+   "url": "https://www.oracle.com/security-alerts/cpujul2022.html"
+  },
+  {
+   "type": "WEB",
+   "url": "https://www.oracle.com/security-alerts/cpujan2022.html"
+  }
+ ]
+}

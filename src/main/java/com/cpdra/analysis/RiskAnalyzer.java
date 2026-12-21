@@ -36,9 +36,16 @@ public class RiskAnalyzer {
     private final AnalysisConfig config;
     private final List<RiskRule> rules = new CopyOnWriteArrayList<>();
     private final List<AnalysisListener> listeners = new CopyOnWriteArrayList<>();
+    private volatile com.cpdra.util.HttpTransport http; // null = real network when config.isOnline()
 
     public RiskAnalyzer(AnalysisConfig config) {
         this.config = config == null ? AnalysisConfig.defaults() : config;
+    }
+
+    /** Replaces the network (tests plug in a fake that serves recorded responses). */
+    public RiskAnalyzer withTransport(com.cpdra.util.HttpTransport transport) {
+        this.http = transport;
+        return this;
     }
 
     /** An analyser with all the built-in rules switched on and the default config. */
@@ -92,7 +99,7 @@ public class RiskAnalyzer {
     public Workspace loadWorkspace(Path folder) throws IOException {
         return new WorkspaceLoader(config, msg -> {
             for (AnalysisListener l : listeners) l.onProgress(msg);
-        }).load(folder);
+        }, http).load(folder);
     }
 
     /** Version-1 API: analyse projects that are already loaded (direct dependencies only). */

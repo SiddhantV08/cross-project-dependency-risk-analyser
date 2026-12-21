@@ -1,0 +1,52 @@
+{
+ "id": "GHSA-98wm-3w3q-mw94",
+ "summary": "snakeYAML before 1.31 vulnerable to Denial of Service due to Out-of-bounds Write",
+ "aliases": [
+  "CVE-2022-38751"
+ ],
+ "modified": "2026-09-10T03:49:45.311849940Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "MODERATE"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "org.yaml:snakeyaml",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.31"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-38751"
+  },
+  {
+   "type": "PACKAGE",
+   "url": "https://bitbucket.org/snakeyaml/snakeyaml"
+  },
+  {
+   "type": "WEB",
+   "url": "https://bitbucket.org/snakeyaml/snakeyaml/issues/530/stackoverflow-oss-fuzz-47039"
+  }
+ ]
+}

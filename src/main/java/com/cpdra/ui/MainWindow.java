@@ -76,6 +76,9 @@ public class MainWindow extends JFrame implements AnalysisListener {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(new Dimension(1180, 760));
         setLocationRelativeTo(null);
+        // the bundled mock repository lets sample5 resolve transitive dependencies offline
+        java.nio.file.Path mock = java.nio.file.Paths.get("samples", "mock-repo");
+        if (java.nio.file.Files.isDirectory(mock)) com.cpdra.config.AppSettings.getInstance().addRepository(mock);
         buildLayout();
     }
 
@@ -105,9 +108,12 @@ public class MainWindow extends JFrame implements AnalysisListener {
         bar.add(exportButton);
         bar.addSeparator();
 
-        JCheckBox showLibs = new JCheckBox("Show libraries in graph");
-        showLibs.addActionListener(e -> graphPanel.setShowLibraries(showLibs.isSelected()));
-        bar.add(showLibs);
+        // Network features are opt-in: OSV.dev, CISA KEV, EPSS and Maven Central (cached in ~/.cpdra/cache)
+        JCheckBox online = new JCheckBox("Online (OSV.dev, Maven Central)");
+        online.setSelected(com.cpdra.config.AppSettings.getInstance().isOnline());
+        online.setToolTipText("Look up vulnerabilities on OSV.dev and missing poms on Maven Central. Off = fully offline.");
+        online.addActionListener(e -> com.cpdra.config.AppSettings.getInstance().setOnline(online.isSelected()));
+        bar.add(online);
 
         // Summary strip
         JPanel summary = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 8));
@@ -123,7 +129,20 @@ public class MainWindow extends JFrame implements AnalysisListener {
         // Projects tab: table on top, details of the selected project below
         setUpTable(projectTable, 6, true);
         projectTable.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) showDetails(projectModel.getRow(projectTable.getSelectedRow()));
+            if (e.getValueIsAdjusting()) return;
+            ProjectScore row = projectModel.getRow(projectTable.getSelectedRow());
+            showDetails(row);
+            if (row != null) graphPanel.select(row.getProject().getKey());
+        });
+        // clicking a node in the graph selects the project in the table (and so shows its details)
+        graphPanel.setSelectionListener(key -> {
+            for (int i = 0; i < projectModel.getRowCount(); i++) {
+                ProjectScore r = projectModel.getRow(i);
+                if (r != null && r.getProject().getKey().equals(key)) {
+                    projectTable.setRowSelectionInterval(i, i);
+                    return;
+                }
+            }
         });
         detailsArea.setEditable(false);
         detailsArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));

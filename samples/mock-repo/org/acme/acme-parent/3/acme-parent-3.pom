@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictional parent pom of the Acme libraries. Defines the versions its children use. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.acme</groupId>
+  <artifactId>acme-parent</artifactId>
+  <version>3</version>
+  <packaging>pom</packaging>
+  <properties>
+    <jackson.version>2.12.3</jackson.version>
+    <log4j.version>2.14.1</log4j.version>
+  </properties>
+</project>

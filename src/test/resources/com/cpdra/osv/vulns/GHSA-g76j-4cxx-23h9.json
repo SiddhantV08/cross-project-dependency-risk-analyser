@@ -1,0 +1,48 @@
+{
+ "id": "GHSA-g76j-4cxx-23h9",
+ "summary": "Improper Handling of Insufficient Permissions or Privileges in MySQL Connectors Java",
+ "aliases": [
+  "CVE-2022-21363"
+ ],
+ "modified": "2023-11-08T04:08:05.518768Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:H/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "MODERATE"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "mysql:mysql-connector-java",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "8.0.28"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-21363"
+  },
+  {
+   "type": "WEB",
+   "url": "https://www.oracle.com/security-alerts/cpujan2022.html"
+  }
+ ]
+}

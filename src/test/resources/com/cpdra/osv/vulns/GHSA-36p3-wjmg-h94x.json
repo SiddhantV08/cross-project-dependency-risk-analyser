@@ -1,0 +1,223 @@
+{
+ "id": "GHSA-36p3-wjmg-h94x",
+ "summary": "Remote Code Execution in Spring Framework",
+ "aliases": [
+  "CVE-2022-22965"
+ ],
+ "modified": "2025-10-22T19:34:48.935927Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/E:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "CRITICAL"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "org.springframework:spring-beans",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "5.2.20.RELEASE"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.springframework:spring-beans",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "5.3.0"
+      },
+      {
+       "fixed": "5.3.18"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.springframework:spring-webmvc",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "5.2.20.RELEASE"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.springframework:spring-webmvc",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "5.3.0"
+      },
+      {
+       "fixed": "5.3.18"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.springframework.boot:spring-boot-starter-web",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2.5.12"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.springframework.boot:spring-boot-starter-web",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.6.0"
+      },
+      {
+       "fixed": "2.6.6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.springframework:spring-webflux",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "5.2.20.RELEASE"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.springframework:spring-webflux",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "5.3.0"
+      },
+      {
+       "fixed": "5.3.18"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.springframework.boot:spring-boot-starter-webflux",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2.5.12"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.springframework.boot:spring-boot-starter-webflux",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.6.0"
+      },
+      {
+       "fixed": "2.6.6"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-22965"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/spring-projects/spring-framework/commit/002546b3e4b8d791ea6acccb81eb3168f51abb15"
+  },
+  {
+   "type": "WEB",
+   "url": "https://cert-portal.siemens.com/productcert/pdf/ssa-254054.pdf"
+  }
+ ]
+}

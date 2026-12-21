@@ -1,0 +1,66 @@
+{
+ "id": "GHSA-6hg6-v5c8-fphq",
+ "summary": "Apache Log4j Core: `verifyHostName` attribute silently ignored in TLS configuration",
+ "aliases": [
+  "CVE-2026-34477"
+ ],
+ "modified": "2026-09-10T03:50:43.570169134Z",
+ "severity": [],
+ "database_specific": {
+  "severity": "MODERATE"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "org.apache.logging.log4j:log4j-core",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.12.0"
+      },
+      {
+       "fixed": "2.25.4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.apache.logging.log4j:log4j-core",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "3.0.0-alpha1"
+      },
+      {
+       "last_affected": "3.0.0-beta3"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-34477"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/apache/logging-log4j2/pull/4075"
+  },
+  {
+   "type": "PACKAGE",
+   "url": "https://github.com/apache/logging-log4j2"
+  }
+ ]
+}

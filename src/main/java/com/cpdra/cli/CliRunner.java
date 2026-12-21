@@ -80,14 +80,26 @@ public final class CliRunner {
         RiskAnalyzer analyzer = RiskAnalyzer.withDefaultRules(config);
         Workspace workspace = analyzer.loadWorkspace(o.folder);
         RiskReport report = analyzer.analyze(workspace);
+        if (o.baseline != null) report = report.withBaseline(com.cpdra.analysis.BaselineComparison.compare(report, o.baseline));
 
         printSummary(report, o.quiet);
 
         for (Path p : o.outputs) save(ReportExporter.forFile(p), report, p);
         for (String[] t : o.typedOutputs) save(ReportExporter.forFormat(t[0]), report, Paths.get(t[1]));
+        if (o.renderPng != null) {
+            for (Path p : com.cpdra.export.ImageRenderer.render(report, o.renderPng)) {
+                out.println("Saved image: " + p.toAbsolutePath());
+            }
+        }
 
         int code = OK;
-        if (o.failOn != null && !o.failOnNew) {
+        if (o.failOnNew) {
+            Severity level = o.failOn == null ? Severity.LOW : o.failOn;
+            if (report.getBaseline().hasNewAtLeast(level)) {
+                out.println("FAIL: new findings at " + level + " or worse since the baseline (--fail-on-new)");
+                code = FINDINGS;
+            }
+        } else if (o.failOn != null) {
             Severity worst = report.worstSeverity();
             if (worst != null && worst.isAtLeast(o.failOn)) {
                 out.println("FAIL: found " + worst + " findings (--fail-on " + o.failOn + ")");
@@ -108,7 +120,10 @@ public final class CliRunner {
         out.println("=== " + report.getSourceName() + " | " + report.getScores().size()
                 + " projects | overall score " + report.getOverallScore() + "/100 | "
                 + report.countBySeverity() + " ===");
-        if (quiet) return;
+        if (quiet) {
+            if (report.getBaseline() != null) out.println("Compared with baseline: " + report.getBaseline().summary());
+            return;
+        }
         for (ProjectScore s : report.getScores()) {
             out.printf("  %-22s %-6s score %3d  (own %3.0f, inherited %3.0f, criticality +%2.0f)  findings %d  affected-if-broken %d%n",
                     s.getProject().getName(), s.getLevel(), s.getScore(), s.getOwnRisk(), s.getInheritedRisk(),
@@ -124,5 +139,15 @@ public final class CliRunner {
         for (String w : report.getWarnings()) {
             out.println("  WARNING " + w);
         }
+        printBaseline(report);
+    }
+
+    private void printBaseline(RiskReport report) {
+        com.cpdra.analysis.BaselineComparison b = report.getBaseline();
+        if (b == null) return;
+        out.println("Compared with baseline: " + b.summary()
+                + (b.getBaselineOverall() >= 0 ? " (overall score was " + b.getBaselineOverall() + ", now " + report.getOverallScore() + ")" : ""));
+        for (RiskFinding f : b.getNewFindings()) out.println("  NEW      " + f);
+        for (var f : b.getResolved()) out.println("  RESOLVED [" + f.severity() + "] " + f.project() + ": " + f.problem());
     }
 }

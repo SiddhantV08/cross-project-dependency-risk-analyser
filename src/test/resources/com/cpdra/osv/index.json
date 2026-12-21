@@ -1,0 +1,131 @@
+{
+ "com.fasterxml.jackson.core:jackson-databind": [
+  "GHSA-3wrr-7qpf-2prh",
+  "GHSA-3x8x-79m2-3w2w",
+  "GHSA-57j2-w4cx-62h2",
+  "GHSA-5gvw-p9qm-jgwh",
+  "GHSA-5jmj-h7xm-6q6v",
+  "GHSA-cxp5-3px4-pw24",
+  "GHSA-gx83-3vf8-gh7j",
+  "GHSA-hgj6-7826-r7m5",
+  "GHSA-j3rv-43j4-c7qm",
+  "GHSA-jjjh-jjxp-wpff",
+  "GHSA-rgv9-q543-rqg4",
+  "GHSA-rmj7-2vxq-3g9f",
+  "GHSA-vvgp-rfg2-7rr6",
+  "GHSA-wjgm-6hv5-3cvf",
+  "GHSA-wv8q-qhhj-9h54"
+ ],
+ "com.google.guava:guava": [
+  "GHSA-5mg8-w23w-74h3",
+  "GHSA-7g45-4rm6-3mm3",
+  "GHSA-xxph-c9ww-hj94"
+ ],
+ "com.guicedee.services:commons-text": [
+  "GHSA-599f-7c49-w659"
+ ],
+ "com.guicedee.services:log4j-core": [
+  "GHSA-jfh8-c2jp-5v3q"
+ ],
+ "com.h2database:h2": [
+  "GHSA-22wj-vf5f-wrvj",
+  "GHSA-45hx-wfhj-473x",
+  "GHSA-7rpj-hg47-cx62",
+  "GHSA-h376-j262-vhq6"
+ ],
+ "com.mysql:mysql-connector-j": [
+  "GHSA-m6vm-37g8-gqvh"
+ ],
+ "commons-collections:commons-collections": [
+  "GHSA-6hgm-866r-3cjv",
+  "GHSA-fjq5-5j5f-mvxh"
+ ],
+ "io.prometheus.jmx:jmx_prometheus_httpserver_java6": [
+  "GHSA-c4r9-r8fh-9vj2"
+ ],
+ "junit:junit": [
+  "GHSA-269g-pwp5-87pp"
+ ],
+ "mysql:mysql-connector-java": [
+  "GHSA-g76j-4cxx-23h9",
+  "GHSA-m6vm-37g8-gqvh",
+  "GHSA-w6f2-8wx4-47r5"
+ ],
+ "net.sourceforge.collections:collections-generic": [
+  "GHSA-6hgm-866r-3cjv"
+ ],
+ "org.apache.commons:commons-collections4": [
+  "GHSA-6hgm-866r-3cjv",
+  "GHSA-fjq5-5j5f-mvxh"
+ ],
+ "org.apache.commons:commons-text": [
+  "GHSA-599f-7c49-w659"
+ ],
+ "org.apache.logging.log4j:log4j-core": [
+  "GHSA-3pxv-7cmr-fjr4",
+  "GHSA-6hg6-v5c8-fphq",
+  "GHSA-7rjr-3q55-vv33",
+  "GHSA-8489-44mv-ggj8",
+  "GHSA-h383-gmxw-35v2",
+  "GHSA-jfh8-c2jp-5v3q",
+  "GHSA-p6xc-xr62-6r2g",
+  "GHSA-vc5p-v9hr-52mj"
+ ],
+ "org.apache.servicemix.bundles:org.apache.servicemix.bundles.collections-generic": [
+  "GHSA-6hgm-866r-3cjv",
+  "GHSA-fjq5-5j5f-mvxh"
+ ],
+ "org.apache.servicemix.bundles:org.apache.servicemix.bundles.commons-collections": [
+  "GHSA-6hgm-866r-3cjv",
+  "GHSA-fjq5-5j5f-mvxh"
+ ],
+ "org.ops4j.pax.logging:pax-logging-log4j2": [
+  "GHSA-7rjr-3q55-vv33",
+  "GHSA-8489-44mv-ggj8",
+  "GHSA-jfh8-c2jp-5v3q",
+  "GHSA-p6xc-xr62-6r2g"
+ ],
+ "org.springframework.boot:spring-boot-starter-web": [
+  "GHSA-36p3-wjmg-h94x"
+ ],
+ "org.springframework.boot:spring-boot-starter-webflux": [
+  "GHSA-36p3-wjmg-h94x"
+ ],
+ "org.springframework:spring-beans": [
+  "GHSA-36p3-wjmg-h94x",
+  "GHSA-hh26-6xwr-ggv7"
+ ],
+ "org.springframework:spring-webflux": [
+  "GHSA-36p3-wjmg-h94x"
+ ],
+ "org.springframework:spring-webmvc": [
+  "GHSA-36p3-wjmg-h94x"
+ ],
+ "org.testifyproject.external:external-snakeyaml": [
+  "GHSA-c4r9-r8fh-9vj2"
+ ],
+ "org.yaml:snakeyaml": [
+  "GHSA-3mc7-4q67-w48m",
+  "GHSA-98wm-3w3q-mw94",
+  "GHSA-9w3m-gqgf-c4p9",
+  "GHSA-c4r9-r8fh-9vj2",
+  "GHSA-hhhw-99gj-p3c3",
+  "GHSA-mjmj-j48q-9wg2",
+  "GHSA-w37g-rhq8-7m4j"
+ ],
+ "pl.droidsonroids.yaml:snakeyaml": [
+  "GHSA-c4r9-r8fh-9vj2"
+ ],
+ "tools.jackson.core:jackson-databind": [
+  "GHSA-5gvw-p9qm-jgwh",
+  "GHSA-5jmj-h7xm-6q6v",
+  "GHSA-cxp5-3px4-pw24",
+  "GHSA-gx83-3vf8-gh7j",
+  "GHSA-hgj6-7826-r7m5",
+  "GHSA-j3rv-43j4-c7qm",
+  "GHSA-rmj7-2vxq-3g9f",
+  "GHSA-vvgp-rfg2-7rr6",
+  "GHSA-wjgm-6hv5-3cvf",
+  "GHSA-wv8q-qhhj-9h54"
+ ]
+}

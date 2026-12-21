@@ -26,7 +26,8 @@ public final class RiskReport {
     private final int overallScore;
     private final MonteCarloResult monteCarlo;
     private final String vulnerabilitySource;
-    private final LocalDateTime createdAt = LocalDateTime.now();
+    private final LocalDateTime createdAt;
+    private final BaselineComparison baseline;   // null unless --baseline was given
 
     public RiskReport(Workspace workspace, DependencyGraph graph, AnalysisConfig config, List<RiskFinding> findings,
                       List<SuppressionFile.Suppressed> suppressed, List<ProjectScore> scores, List<String> warnings,
@@ -50,7 +51,31 @@ public final class RiskReport {
         this.overallScore = overallScore;
         this.monteCarlo = monteCarlo;
         this.vulnerabilitySource = vulnerabilitySource;
+        this.createdAt = LocalDateTime.now();
+        this.baseline = null;
     }
+
+    private RiskReport(RiskReport r, BaselineComparison baseline) {
+        this.workspace = r.workspace;
+        this.graph = r.graph;
+        this.config = r.config;
+        this.findings = r.findings;
+        this.suppressed = r.suppressed;
+        this.scores = r.scores;
+        this.warnings = r.warnings;
+        this.overallScore = r.overallScore;
+        this.monteCarlo = r.monteCarlo;
+        this.vulnerabilitySource = r.vulnerabilitySource;
+        this.createdAt = r.createdAt;
+        this.baseline = baseline;
+    }
+
+    /** The same report with a comparison against an earlier run attached (reports are immutable). */
+    public RiskReport withBaseline(BaselineComparison comparison) {
+        return new RiskReport(this, comparison);
+    }
+
+    public BaselineComparison getBaseline() { return baseline; }
 
     public String getSourceName() { return workspace.getSourceName(); }
     public Workspace getWorkspace() { return workspace; }

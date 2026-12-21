@@ -1,0 +1,71 @@
+{
+ "id": "GHSA-m6vm-37g8-gqvh",
+ "summary": "MySQL Connectors takeover vulnerability",
+ "aliases": [
+  "CVE-2023-22102"
+ ],
+ "modified": "2026-09-10T03:49:58.751931933Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "HIGH"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "com.mysql:mysql-connector-j",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "8.2.0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "mysql:mysql-connector-java",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "last_affected": "8.0.33"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-22102"
+  },
+  {
+   "type": "PACKAGE",
+   "url": "https://github.com/mysql/mysql-connector-j"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/mysql/mysql-connector-j/compare/8.1.0...8.2.0"
+  }
+ ]
+}

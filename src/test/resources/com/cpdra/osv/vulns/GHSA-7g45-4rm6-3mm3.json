@@ -1,0 +1,52 @@
+{
+ "id": "GHSA-7g45-4rm6-3mm3",
+ "summary": "Guava vulnerable to insecure use of temporary directory",
+ "aliases": [
+  "CVE-2023-2976"
+ ],
+ "modified": "2026-09-10T03:49:53.859811124Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N"
+  }
+ ],
+ "database_specific": {
+  "severity": "MODERATE"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "com.google.guava:guava",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "1.0"
+      },
+      {
+       "fixed": "32.0.0-android"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-2976"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/google/guava/issues/2575"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/google/guava/issues/6532"
+  }
+ ]
+}

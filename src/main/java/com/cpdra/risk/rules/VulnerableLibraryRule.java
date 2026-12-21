@@ -72,7 +72,8 @@ public class VulnerableLibraryRule extends AbstractRiskRule {
         Version fix = v.fixFor(d.version());
         String lib = d.key().substring(d.key().indexOf(':') + 1);
         StringBuilder problem = new StringBuilder();
-        problem.append(d.key()).append(' ').append(d.version()).append(" has ").append(v.getId())
+        String id = v.getCveId().equals(v.getId()) ? v.getId() : v.getCveId() + " / " + v.getId();
+        problem.append(d.key()).append(' ').append(d.version()).append(" has ").append(id)
                .append(" (").append(v.getSummary()).append(')');
         if (v.getCvss() >= 0) problem.append(", CVSS ").append(v.getCvss());
         if (v.isKnownExploited()) problem.append(", KNOWN EXPLOITED in the wild (CISA KEV)");
@@ -89,8 +90,9 @@ public class VulnerableLibraryRule extends AbstractRiskRule {
             fixText = "Upgrade " + direct + " to a release that uses " + lib + " " + fix
                     + "+, or pin " + d.key() + ":" + fix + " in <dependencyManagement>.";
         }
+        // the CVE (not OSV's GHSA id) goes into the fingerprint, so a finding is the same online and offline
         return finding(severity).project(p.getKey()).library(d.key()).version(d.version().getText())
-                .cve(v.getId()).scope(d.scope()).evidence(d.path()).problem(problem.toString()).fix(fixText)
+                .cve(v.getCveId()).scope(d.scope()).evidence(d.path()).problem(problem.toString()).fix(fixText)
                 .fixVersion(fix == null ? null : fix.getText()).weightFactor(weight)
                 .knownExploited(v.isKnownExploited()).build();
     }

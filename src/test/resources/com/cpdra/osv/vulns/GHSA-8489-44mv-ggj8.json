@@ -1,0 +1,166 @@
+{
+ "id": "GHSA-8489-44mv-ggj8",
+ "summary": "Improper Input Validation and Injection in Apache Log4j2",
+ "aliases": [
+  "CVE-2021-44832"
+ ],
+ "modified": "2026-06-09T10:45:14.253296471Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:H/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "MODERATE"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "org.apache.logging.log4j:log4j-core",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.0-beta7"
+      },
+      {
+       "fixed": "2.3.2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.apache.logging.log4j:log4j-core",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.4"
+      },
+      {
+       "fixed": "2.12.4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.apache.logging.log4j:log4j-core",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.13.0"
+      },
+      {
+       "fixed": "2.17.1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.ops4j.pax.logging:pax-logging-log4j2",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "1.8.0"
+      },
+      {
+       "fixed": "1.9.2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.ops4j.pax.logging:pax-logging-log4j2",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "1.10.0"
+      },
+      {
+       "fixed": "1.10.9"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.ops4j.pax.logging:pax-logging-log4j2",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "1.11.0"
+      },
+      {
+       "fixed": "1.11.13"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "org.ops4j.pax.logging:pax-logging-log4j2",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.0.0"
+      },
+      {
+       "fixed": "2.0.14"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-44832"
+  },
+  {
+   "type": "WEB",
+   "url": "https://cert-portal.siemens.com/productcert/pdf/ssa-784507.pdf"
+  },
+  {
+   "type": "PACKAGE",
+   "url": "https://github.com/apache/logging-log4j2"
+  }
+ ]
+}

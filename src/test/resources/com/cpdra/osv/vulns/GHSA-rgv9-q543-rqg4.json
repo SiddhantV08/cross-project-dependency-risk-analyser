@@ -1,0 +1,71 @@
+{
+ "id": "GHSA-rgv9-q543-rqg4",
+ "summary": "Uncontrolled Resource Consumption in FasterXML jackson-databind",
+ "aliases": [
+  "CVE-2022-42004"
+ ],
+ "modified": "2026-09-10T03:49:46.655422609Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "HIGH"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.4.0-rc1"
+      },
+      {
+       "fixed": "2.12.7.1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.13.0"
+      },
+      {
+       "fixed": "2.13.4"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-42004"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/FasterXML/jackson-databind/issues/3582"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/FasterXML/jackson-databind/commit/063183589218fec19a9293ed2f17ec53ea80ba88"
+  }
+ ]
+}

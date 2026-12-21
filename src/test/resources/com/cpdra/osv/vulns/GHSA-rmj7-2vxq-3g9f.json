@@ -1,0 +1,109 @@
+{
+ "id": "GHSA-rmj7-2vxq-3g9f",
+ "summary": "jackson-databind has an array subtype allowlist bypass in BasicPolymorphicTypeValidator (allowIfSubTypeIsArray)",
+ "aliases": [
+  "CVE-2026-54513"
+ ],
+ "modified": "2026-09-11T15:45:08.499771763Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "HIGH"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.10.0"
+      },
+      {
+       "fixed": "2.18.8"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.19.0"
+      },
+      {
+       "fixed": "2.21.4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "3.0.0"
+      },
+      {
+       "fixed": "3.1.4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "tools.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "3.0.0"
+      },
+      {
+       "fixed": "3.1.4"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "WEB",
+   "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-rmj7-2vxq-3g9f"
+  },
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-54513"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/FasterXML/jackson-databind/issues/5983"
+  }
+ ]
+}

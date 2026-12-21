@@ -1,243 +1,329 @@
 package com.cpdra.ui;
 
-import com.cpdra.analysis.ProjectScore;
-import com.cpdra.analysis.RiskLevel;
 import com.cpdra.analysis.RiskReport;
-import com.cpdra.graph.DependencyGraph;
-import com.cpdra.model.Dependency;
-import com.cpdra.model.Project;
+import com.cpdra.risk.Severity;
+import com.cpdra.ui.graph.ForceLayout;
+import com.cpdra.ui.graph.GraphModel;
+import com.cpdra.ui.graph.GraphRenderer;
+import com.cpdra.ui.graph.ViewState;
 
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
-import java.awt.BasicStroke;
-import java.awt.Color;
+import javax.swing.JTextField;
+import javax.swing.SwingWorker;
+import javax.swing.Timer;
+import javax.swing.ToolTipManager;
+import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
+import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
-import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Line2D;
-import java.util.ArrayList;
+import java.awt.event.MouseWheelEvent;
+import java.awt.geom.Point2D;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
- * Draws the dependency graph.
- * Projects sit on an inner circle, coloured by risk level.
- * Third-party libraries (optional) sit on an outer circle in grey.
- * Red arrows are part of a circular dependency.
- *
- * OOM concepts: inheritance from JPanel, overriding paintComponent and getToolTipText.
+ * The interactive dependency graph.
+ * <ul>
+ *   <li>force-directed layout computed on a background thread (the window never freezes), cached per report;</li>
+ *   <li>mouse wheel = zoom at the pointer, drag the background = pan, drag a node = move it;</li>
+ *   <li>click a node = highlight its blast radius (orange) and what it depends on (blue);
+ *       double-click (or "Animate") = watch a failure ripple outward hop by hop;</li>
+ *   <li>search box, severity filter, libraries on/off, hover tooltips with the score breakdown.</li>
+ * </ul>
+ * Drawing is done by {@link GraphRenderer}, which --render-png also uses.
  */
-class GraphPanel extends JPanel {
+public class GraphPanel extends JPanel {
 
-    private static final int NODE = 46;
+    private static final long serialVersionUID = 1L;
 
-    private RiskReport report;
-    private boolean showLibraries = false;
-    private final Map<String, Point> positions = new LinkedHashMap<>();
-    // Cached per report/size: version 1 recomputed the layout AND the cycle search on every repaint.
-    private Set<String> cycleEdges = java.util.Collections.emptySet();
-    private int layoutWidth = -1;
-    private int layoutHeight = -1;
-    private boolean layoutLibraries;
+    private transient RiskReport report;
+    private transient GraphModel model = new GraphModel(Map.of(), List.of());
+    private transient Map<String, Point2D.Double> positions = new LinkedHashMap<>();
+    private transient ViewState view = ViewState.initial();
+    private transient SwingWorker<Map<String, Point2D.Double>, Void> layoutJob;
+    private transient Consumer<String> selectionListener = k -> { };
+    private final Canvas canvas = new Canvas();
+    private final JCheckBox showLibraries = new JCheckBox("Libraries");
+    private final JComboBox<String> severityFilter = new JComboBox<>(new String[]{"All projects", "Findings LOW+",
+        "MEDIUM+", "HIGH+", "CRITICAL only"});
+    private final JTextField search = new JTextField(14);
+    private final JButton animate = new JButton("Animate blast radius");
+    private final JLabel status = new JLabel(" ");
+    private transient Timer ripple;
+    private boolean fitPending = true;
 
-    GraphPanel() {
-        setBackground(Color.WHITE);
-        setPreferredSize(new Dimension(800, 560));
-        setToolTipText(""); // turns tooltips on
+    public GraphPanel() {
+        super(new BorderLayout());
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
+        bar.add(new JLabel("Find:"));
+        bar.add(search);
+        bar.add(severityFilter);
+        bar.add(showLibraries);
+        JButton fit = new JButton("Fit");
+        bar.add(fit);
+        bar.add(animate);
+        bar.add(status);
+        add(bar, BorderLayout.NORTH);
+        add(canvas, BorderLayout.CENTER);
+        canvas.setBorder(BorderFactory.createEmptyBorder());
+        ToolTipManager.sharedInstance().registerComponent(canvas);
+
+        search.addActionListener(e -> doSearch());
+        severityFilter.addActionListener(e -> {
+            int i = severityFilter.getSelectedIndex();
+            Severity min = i == 0 ? null : Severity.values()[i - 1];
+            setView(view.withFilter(min));
+        });
+        showLibraries.addActionListener(e -> rebuild());
+        fit.addActionListener(e -> fitToWindow());
+        animate.setEnabled(false);
+        animate.addActionListener(e -> {
+            if (view.selected() != null) animateBlast(view.selected());
+        });
     }
 
-    void setReport(RiskReport report) {
+    /** Called (on the EDT) when the user clicks a node. */
+    public void setSelectionListener(Consumer<String> listener) {
+        this.selectionListener = listener == null ? k -> { } : listener;
+    }
+
+    public void setReport(RiskReport report) {
         this.report = report;
-        this.cycleEdges = report == null ? java.util.Collections.emptySet() : report.getGraph().getCycleEdges();
-        this.layoutWidth = -1; // force a new layout
-        repaint();
+        rebuild();
     }
 
-    void setShowLibraries(boolean show) {
-        this.showLibraries = show;
-        repaint();
+    /** Version-1 API. */
+    public void setShowLibraries(boolean show) {
+        showLibraries.setSelected(show);
+        rebuild();
     }
 
-    @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g;
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-
-        if (report == null || report.getGraph().getProjects().isEmpty()) {
-            g2.setColor(Color.GRAY);
-            g2.drawString("Open a folder of projects to see the graph.", 30, 40);
+    /** Selects a node (e.g. when the project table selection changes). */
+    public void select(String key) {
+        if (key == null || model.node(key) == null) {
+            setView(view.withSelection(null, Set.of(), Set.of()));
+            animate.setEnabled(false);
             return;
         }
-        DependencyGraph graph = report.getGraph();
-        if (layoutWidth != getWidth() || layoutHeight != getHeight() || layoutLibraries != showLibraries) {
-            layoutNodes(graph);
-            layoutWidth = getWidth();
-            layoutHeight = getHeight();
-            layoutLibraries = showLibraries;
-        }
+        setView(view.withSelection(key, model.dependentsOf(key), model.dependenciesOf(key)));
+        animate.setEnabled(true);
+        GraphModel.Node n = model.node(key);
+        status.setText(n.label + ": " + view.blast().size() + " would break if it broke, relies on "
+                + view.dependencies().size());
+    }
 
-        // Project names first, so arrows stay visible on top of them
-        g2.setFont(getFont().deriveFont(Font.BOLD, 12f));
-        FontMetrics labelMetrics = g2.getFontMetrics();
-        for (Project p : graph.getProjects()) {
-            Point pt = positions.get(p.getKey());
-            int labelWidth = labelMetrics.stringWidth(p.getName());
-            g2.setColor(new Color(241, 245, 249));
-            g2.fillRoundRect(pt.x - labelWidth / 2 - 4, pt.y + NODE / 2 + 4, labelWidth + 8, labelMetrics.getHeight(), 6, 6);
-            g2.setColor(UiColors.HEADER);
-            g2.drawString(p.getName(), pt.x - labelWidth / 2, pt.y + NODE / 2 + 4 + labelMetrics.getAscent());
-        }
-
-        // Edges next, then nodes on top
-        for (Project p : graph.getProjects()) {
-            Point from = positions.get(p.getKey());
-            for (Dependency d : p.getDependencies()) {
-                Point to = positions.get(d.getKey());
-                if (to == null) continue;
-                boolean inCycle = cycleEdges.contains(p.getKey() + "->" + d.getKey());
-                boolean internal = graph.isInternal(d.getKey());
-                g2.setColor(inCycle ? UiColors.HIGH : (internal ? UiColors.EDGE : new Color(203, 213, 225)));
-                g2.setStroke(new BasicStroke(inCycle ? 3f : (internal ? 1.8f : 1f)));
-                // If B also points back to A, shift both arrows sideways so they don't sit on top of each other
-                boolean twoWay = internal && graph.getInternalDependencies(d.getKey()).contains(p.getKey());
-                drawArrow(g2, from, to, internal, twoWay ? 7 : 0);
+    /** Ripple animation: the failure spreads one hop every 600 ms (javax.swing.Timer runs on the EDT). */
+    public void animateBlast(String key) {
+        if (ripple != null) ripple.stop();
+        List<Set<String>> hops = model.dependentsByHop(key);
+        setView(view.withRipple(hops, 0));
+        status.setText("Hop 0: " + model.node(key).label + " fails");
+        ripple = new Timer(600, null);
+        ripple.addActionListener(e -> {
+            int next = view.rippleStep() + 1;
+            if (next >= hops.size() + 2) { // hold the final picture briefly, then go back to normal
+                ripple.stop();
+                select(key);
+                return;
             }
-        }
-
-        // Library nodes
-        g2.setFont(getFont().deriveFont(11f));
-        for (Map.Entry<String, Point> e : positions.entrySet()) {
-            if (graph.isInternal(e.getKey())) continue;
-            Point pt = e.getValue();
-            g2.setColor(UiColors.LIBRARY);
-            g2.fillRoundRect(pt.x - 6, pt.y - 6, 12, 12, 4, 4);
-            g2.setColor(new Color(71, 85, 105));
-            String label = e.getKey().substring(e.getKey().indexOf(':') + 1);
-            g2.drawString(label, pt.x + 9, pt.y + 4);
-        }
-
-        // Project nodes
-        for (Project p : graph.getProjects()) {
-            Point pt = positions.get(p.getKey());
-            ProjectScore score = report.getScoreFor(p.getKey());
-            RiskLevel level = score == null ? RiskLevel.LOW : score.getLevel();
-            g2.setColor(UiColors.of(level));
-            g2.fillOval(pt.x - NODE / 2, pt.y - NODE / 2, NODE, NODE);
-            g2.setColor(Color.WHITE);
-            g2.setStroke(new BasicStroke(3f));
-            g2.drawOval(pt.x - NODE / 2, pt.y - NODE / 2, NODE, NODE);
-
-            g2.setFont(getFont().deriveFont(Font.BOLD, 13f));
-            String s = String.valueOf(score == null ? 0 : score.getScore());
-            FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(s, pt.x - fm.stringWidth(s) / 2, pt.y + 5);
-        }
-
-        drawLegend(g2);
-    }
-
-    /** Projects on an inner circle, libraries on an outer circle. */
-    private void layoutNodes(DependencyGraph graph) {
-        positions.clear();
-        int cx = getWidth() / 2;
-        int cy = getHeight() / 2;
-        int size = Math.min(getWidth(), getHeight());
-        List<Project> projects = new ArrayList<>(graph.getProjects());
-
-        int inner = showLibraries ? (int) (size * 0.24) : (int) (size * 0.34);
-        if (projects.size() == 1) inner = 0;
-        for (int i = 0; i < projects.size(); i++) {
-            double angle = -Math.PI / 2 + 2 * Math.PI * i / projects.size();
-            positions.put(projects.get(i).getKey(),
-                    new Point(cx + (int) (inner * Math.cos(angle)), cy + (int) (inner * Math.sin(angle))));
-        }
-
-        if (showLibraries) {
-            Set<String> libs = new LinkedHashSet<>();
-            for (String key : graph.getAllUsedKeys()) {
-                if (!graph.isInternal(key)) libs.add(key);
+            if (next < hops.size()) {
+                setView(view.withRipple(hops, next));
+                status.setText("Hop " + next + ": +" + hops.get(next).size() + " project(s) affected");
+            } else {
+                int total = hops.stream().mapToInt(Set::size).sum() - 1;
+                status.setText("Done: " + total + " project(s) affected in " + (hops.size() - 1) + " hop(s)");
             }
-            int outer = (int) (size * 0.43);
-            int i = 0;
-            for (String lib : libs) {
-                double angle = -Math.PI / 2 + 2 * Math.PI * (i + 0.5) / libs.size();
-                positions.put(lib, new Point(cx + (int) (outer * Math.cos(angle)), cy + (int) (outer * Math.sin(angle))));
-                i++;
+        });
+        ripple.start();
+    }
+
+    // ------------------------------------------------------------------ internals
+
+    private void rebuild() {
+        if (layoutJob != null) layoutJob.cancel(true);
+        if (ripple != null) ripple.stop();
+        model = report == null ? new GraphModel(Map.of(), List.of()) : GraphModel.from(report, showLibraries.isSelected());
+        String keep = view.selected();
+        view = ViewState.initial().withFilter(view.minSeverity());
+        positions = new LinkedHashMap<>();
+        if (model.getNodes().isEmpty()) {
+            canvas.repaint();
+            return;
+        }
+        status.setText("Laying out " + model.getNodes().size() + " nodes ...");
+        GraphModel m = model;
+        layoutJob = new SwingWorker<>() {
+            @Override
+            protected Map<String, Point2D.Double> doInBackground() {
+                return ForceLayout.layout(m, 42, this::isCancelled);
             }
-        }
-    }
 
-    private void drawArrow(Graphics2D g2, Point from, Point to, boolean toProject, double sideShift) {
-        double dx = to.x - from.x;
-        double dy = to.y - from.y;
-        double len = Math.hypot(dx, dy);
-        if (len < 1) return;
-        double ux = dx / len;
-        double uy = dy / len;
-        double sx = -uy * sideShift; // perpendicular shift
-        double sy = ux * sideShift;
-        double startGap = NODE / 2.0;
-        double endGap = toProject ? NODE / 2.0 + 2 : 8;
-        double x1 = from.x + ux * startGap + sx;
-        double y1 = from.y + uy * startGap + sy;
-        double x2 = to.x - ux * endGap + sx;
-        double y2 = to.y - uy * endGap + sy;
-        g2.draw(new Line2D.Double(x1, y1, x2, y2));
-
-        double head = 10;
-        double ax = x2 - ux * head;
-        double ay = y2 - uy * head;
-        int[] xs = {(int) x2, (int) (ax - uy * head / 2), (int) (ax + uy * head / 2)};
-        int[] ys = {(int) y2, (int) (ay + ux * head / 2), (int) (ay - ux * head / 2)};
-        g2.fillPolygon(xs, ys, 3);
-    }
-
-    private void drawLegend(Graphics2D g2) {
-        int x = 14;
-        int y = 18;
-        g2.setFont(getFont().deriveFont(12f));
-        Object[][] items = {
-                {UiColors.LOW, "Low risk"}, {UiColors.MEDIUM, "Medium risk"},
-                {UiColors.HIGH, "High risk"}, {UiColors.LIBRARY, "Library"}
-        };
-        for (Object[] item : items) {
-            g2.setColor((Color) item[0]);
-            g2.fillOval(x, y - 10, 12, 12);
-            g2.setColor(UiColors.HEADER);
-            g2.drawString((String) item[1], x + 18, y);
-            y += 20;
-        }
-        g2.setColor(UiColors.HIGH);
-        g2.setStroke(new BasicStroke(3f));
-        g2.drawLine(x, y - 4, x + 12, y - 4);
-        g2.setColor(UiColors.HEADER);
-        g2.drawString("Circular dependency", x + 18, y);
-    }
-
-    @Override
-    public String getToolTipText(MouseEvent event) {
-        if (report == null) return null;
-        for (Map.Entry<String, Point> e : positions.entrySet()) {
-            if (e.getValue().distance(event.getPoint()) < NODE / 2.0) {
-                ProjectScore s = report.getScoreFor(e.getKey());
-                if (s == null) {
-                    return e.getKey() + " - used by " + report.getGraph().getDirectDependents(e.getKey()).size() + " project(s)";
+            @Override
+            protected void done() {
+                if (isCancelled() || m != model) return;
+                try {
+                    positions = get();
+                } catch (Exception e) {
+                    status.setText("Layout failed: " + e.getMessage());
+                    return;
                 }
-                return "<html><b>" + s.getProject().getName() + "</b><br>" + e.getKey()
-                        + "<br>Score: " + s.getScore() + " (" + s.getLevel() + ")"
-                        + "<br>Findings: " + s.getFindings().size()
-                        + "<br>Affected if it breaks: " + s.getAffectedProjects() + "</html>";
+                status.setText(model.getNodes().size() + " nodes, " + model.getLinks().size()
+                        + " links. Click a node; double-click to animate its blast radius.");
+                fitPending = true;
+                fitToWindow();
+                if (keep != null) select(keep);
+            }
+        };
+        layoutJob.execute();
+    }
+
+    private void fitToWindow() {
+        if (canvas.getWidth() <= 0) {
+            fitPending = true;
+            return;
+        }
+        double[] f = GraphRenderer.fit(positions, canvas.getWidth(), canvas.getHeight());
+        fitPending = false;
+        setView(view.withTransform(f[0], f[1], f[2]));
+    }
+
+    private void doSearch() {
+        String q = search.getText().trim().toLowerCase(Locale.ROOT);
+        Set<String> hits = new LinkedHashSet<>();
+        if (!q.isEmpty()) {
+            for (GraphModel.Node n : model.getNodes().values()) {
+                if (n.label.toLowerCase(Locale.ROOT).contains(q) || n.key.toLowerCase(Locale.ROOT).contains(q)) hits.add(n.key);
             }
         }
-        return null;
+        setView(view.withSearch(hits));
+        status.setText(q.isEmpty() ? " " : hits.size() + " match(es)");
+        if (!hits.isEmpty()) {
+            Point2D.Double p = positions.get(hits.iterator().next());
+            if (p != null) { // centre the first hit
+                setView(view.withTransform(view.scale(), canvas.getWidth() / 2.0 - p.x * view.scale(),
+                        canvas.getHeight() / 2.0 - p.y * view.scale()));
+            }
+        }
+    }
+
+    private void setView(ViewState v) {
+        view = v;
+        canvas.repaint();
+    }
+
+    private Point2D.Double toWorld(Point p) {
+        return new Point2D.Double((p.x - view.tx()) / view.scale(), (p.y - view.ty()) / view.scale());
+    }
+
+    private String nodeAt(Point p) {
+        Point2D.Double w = toWorld(p);
+        String best = null;
+        double bestD = Double.MAX_VALUE;
+        for (GraphModel.Node n : model.getNodes().values()) {
+            Point2D.Double q = positions.get(n.key);
+            if (q == null || !view.visible(n)) continue;
+            double d = q.distance(w);
+            if (d <= GraphRenderer.radius(n) + 4 && d < bestD) {
+                best = n.key;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    /** The drawing surface. */
+    private final class Canvas extends JComponent {
+        private static final long serialVersionUID = 1L;
+        private transient Point pressed;
+        private transient String dragging;
+        private boolean moved;
+
+        Canvas() {
+            setPreferredSize(new Dimension(900, 600));
+            MouseAdapter mouse = new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    pressed = e.getPoint();
+                    dragging = nodeAt(e.getPoint());
+                    moved = false;
+                }
+
+                @Override
+                public void mouseDragged(MouseEvent e) {
+                    if (pressed == null) return;
+                    moved = true;
+                    if (dragging != null && positions.containsKey(dragging)) {
+                        positions.put(dragging, toWorld(e.getPoint()));
+                        repaint();
+                    } else {
+                        setView(view.withTransform(view.scale(), view.tx() + e.getX() - pressed.x,
+                                view.ty() + e.getY() - pressed.y));
+                        pressed = e.getPoint();
+                    }
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    if (!moved) {
+                        String key = nodeAt(e.getPoint());
+                        if (e.getClickCount() >= 2 && key != null) {
+                            select(key);
+                            animateBlast(key);
+                        } else {
+                            if (ripple != null) ripple.stop();
+                            select(key);
+                            if (key != null) selectionListener.accept(key);
+                        }
+                    }
+                    pressed = null;
+                    dragging = null;
+                }
+
+                @Override
+                public void mouseWheelMoved(MouseWheelEvent e) {
+                    double factor = Math.pow(1.15, -e.getPreciseWheelRotation());
+                    double s = Math.max(0.15, Math.min(5, view.scale() * factor));
+                    double f = s / view.scale();
+                    // keep the point under the mouse where it is
+                    setView(view.withTransform(s, e.getX() - (e.getX() - view.tx()) * f, e.getY() - (e.getY() - view.ty()) * f));
+                }
+
+                @Override
+                public void mouseMoved(MouseEvent e) {
+                    String key = nodeAt(e.getPoint());
+                    if (!java.util.Objects.equals(key, view.hover())) view = view.withHover(key);
+                }
+            };
+            addMouseListener(mouse);
+            addMouseMotionListener(mouse);
+            addMouseWheelListener(mouse);
+        }
+
+        @Override
+        public String getToolTipText(MouseEvent e) {
+            String key = nodeAt(e.getPoint());
+            return key == null ? null : model.node(key).tooltip;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (fitPending && !positions.isEmpty() && getWidth() > 0) fitToWindow();
+            GraphRenderer.paint((Graphics2D) g.create(), model, positions, view, getWidth(), getHeight());
+        }
     }
 }

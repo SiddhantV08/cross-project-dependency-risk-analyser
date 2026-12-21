@@ -1,0 +1,52 @@
+{
+ "id": "GHSA-mjmj-j48q-9wg2",
+ "summary": "SnakeYaml Constructor Deserialization Remote Code Execution",
+ "aliases": [
+  "CVE-2022-1471"
+ ],
+ "modified": "2026-09-10T03:49:50.365884036Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:L"
+  }
+ ],
+ "database_specific": {
+  "severity": "HIGH"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "org.yaml:snakeyaml",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2.0"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "WEB",
+   "url": "https://github.com/google/security-research/security/advisories/GHSA-mjmj-j48q-9wg2"
+  },
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-1471"
+  },
+  {
+   "type": "WEB",
+   "url": "https://www.github.com/mbechler/marshalsec/blob/master/marshalsec.pdf?raw=true"
+  }
+ ]
+}

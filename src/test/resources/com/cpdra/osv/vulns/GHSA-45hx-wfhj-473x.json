@@ -1,0 +1,52 @@
+{
+ "id": "GHSA-45hx-wfhj-473x",
+ "summary": "Arbitrary code execution in H2 Console",
+ "aliases": [
+  "CVE-2022-23221"
+ ],
+ "modified": "2024-02-16T08:14:35.882108Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "CRITICAL"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "com.h2database:h2",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2.1.210"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-23221"
+  },
+  {
+   "type": "PACKAGE",
+   "url": "https://github.com/h2database/h2database"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/h2database/h2database/releases/tag/version-2.1.210"
+  }
+ ]
+}

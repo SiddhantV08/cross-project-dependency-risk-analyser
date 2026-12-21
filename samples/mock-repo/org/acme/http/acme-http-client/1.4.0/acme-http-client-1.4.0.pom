@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictional HTTP client. Brings in log4j and jackson (versions from its parent), acme-commons; h2 is optional and junit test-only, so neither is inherited. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.acme</groupId>
+    <artifactId>acme-parent</artifactId>
+    <version>3</version>
+  </parent>
+  <groupId>org.acme.http</groupId>
+  <artifactId>acme-http-client</artifactId>
+  <version>1.4.0</version>
+  <dependencies>
+    <dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>${log4j.version}</version></dependency>
+    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>${jackson.version}</version></dependency>
+    <dependency><groupId>org.acme</groupId><artifactId>acme-commons</artifactId><version>1.1</version></dependency>
+    <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><version>1.4.200</version><optional>true</optional></dependency>
+    <dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>4.12</version><scope>test</scope></dependency>
+    <dependency><groupId>org.acme</groupId><artifactId>acme-devtools</artifactId><version>0.1</version><scope>provided</scope></dependency>
+  </dependencies>
+</project>

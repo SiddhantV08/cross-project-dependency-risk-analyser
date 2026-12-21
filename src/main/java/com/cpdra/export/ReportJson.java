@@ -66,6 +66,7 @@ public final class ReportJson {
             suppressed.add(m);
         }
         root.put("suppressed", suppressed);
+        if (report.getBaseline() != null) root.put("baselineComparison", report.getBaseline().toMap());
         root.put("graph", graph(report));
         root.put("cycles", cycles(report.getGraph()));
         if (report.getMonteCarlo() != null) root.put("monteCarlo", monteCarlo(report.getMonteCarlo()));

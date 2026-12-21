@@ -76,10 +76,38 @@ mysql-connector CVE-2022-21363) matched OSV and were kept, with added ranges, CV
 | sample3-vulnerable-hospital | overall 70; 13 findings (5 CRITICAL) | overall **89**; 19 findings (7 CRITICAL) | Log4Shell's companion CVEs (45046, 45105, 44832) and the two H2 CVEs are now separate, correct entries; Reports Service inherits Patient Service's risk |
 | sample4-college-erp | overall 11; ERP Core HIGH SPOF; legacy-fees skipped | overall **39**; ERP Core HIGH SPOF (6 affected); legacy-fees skipped with a warning | projects that depend on ERP Core inherit part of its risk; overall = blend of max and mean |
 
-Phase 2 changes these numbers once more (transitive resolution); see the next section.
+The table shows offline results with no repository configured, which is what the golden tests use. Sample 1-4 numbers
+did not change in Phase 2: their libraries are not in the mock repository, so they get no transitive dependencies
+offline. With `~/.m2` (the CLI default) or `--online`, more transitive findings may appear.
 
 ### Removed or renamed
 
 - `RiskFinding(String, Severity, String, String, String)` still exists for compatibility, but the Builder is preferred.
 - `AppSettings` no longer holds analysis thresholds read by rules; use `AnalysisConfig`.
 - `GraphPanel.findCycles()` per repaint is gone.
+
+## Phase 2: real analysis
+
+| Area | Version 1 | Version 2 |
+|---|---|---|
+| Dependencies analysed | direct only | **transitive** (nearest wins, scope propagation, optional, exclusions, project dependencyManagement, BOMs), from local repositories, Maven Central (`--online`), or a `mvn dependency:tree` file. Findings show the path. Internal projects are not expanded: their risk arrives through propagation |
+| Vulnerability data | 10 hard-coded entries | built-in verified JSON, plus **OSV.dev** with `--online` (batch query, cached, ranges re-checked locally). **CISA KEV** raises severity; **EPSS** is recorded. Network failure = warning + built-in data |
+| CVE id in findings | the database id | always the CVE when one exists (OSV's GHSA ids are aliases), so fingerprints are equal online and offline |
+| Risk propagation | none | inherited risk over the SCC condensation (see docs/SCORING.md) |
+| Loop fix | "move shared code into a common module" | concrete edges to cut (greedy feedback arc set) |
+| Metrics | none | fan-in, fan-out, instability, depth, blast radius per project |
+| Shared external libraries | not considered | SPOF rule flags libraries used by ≥70% of projects |
+| Graph view | fixed circle layout, recomputed on every repaint | force-directed layout on a background thread, zoom/pan/drag, click to highlight blast radius and dependencies, ripple animation, search, severity filter, tooltips with the score breakdown |
+| Outputs | HTML, CSV | + JSON, SARIF 2.1.0, CycloneDX 1.5 SBOM, PNG (`--render-png`), baseline comparison (`--baseline`, `--fail-on-new`), `.cpdra-ignore` suppressions |
+| Exit codes | none: always 0 | 0 / 1 (`--fail-on`, `--fail-on-new`) / 2 |
+
+Smaller decisions:
+- **Unresolved libraries:** when a repository is configured but some library poms are missing, one summary warning
+  lists them. With no repository at all there is no warning: that is the explicit "direct only" situation.
+- **Scope:** a library that is test-only through one path but production through another counts as production.
+- **Library colours in the graph:** a library square is coloured only by vulnerabilities of the version(s) declared
+  directly, so a fixed direct version is not painted red because of a vulnerable transitive copy elsewhere.
+- **`DependencyGraph.getAllDependents`:** no longer caches a set per node. On a 20,000-project chain the cache used
+  O(n²) memory and the test ran out of heap. A BFS per call is cheap for real workspaces.
+- **Johnson's algorithm:** now re-splits only the SCC that lost its start node, instead of searching the whole rest of
+  the graph from every start node. A 20,000-project ring went from about 26 s to 60 ms.

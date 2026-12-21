@@ -1,0 +1,52 @@
+{
+ "id": "GHSA-w37g-rhq8-7m4j",
+ "summary": "Snakeyaml vulnerable to Stack overflow leading to denial of service",
+ "aliases": [
+  "CVE-2022-41854"
+ ],
+ "modified": "2026-09-10T03:50:07.647199817Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "MODERATE"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "org.yaml:snakeyaml",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.32"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-41854"
+  },
+  {
+   "type": "PACKAGE",
+   "url": "https://bitbucket.org/snakeyaml/snakeyaml"
+  },
+  {
+   "type": "WEB",
+   "url": "https://bitbucket.org/snakeyaml/snakeyaml/commits/e230a1758842beec93d28eddfde568c21774780a"
+  }
+ ]
+}

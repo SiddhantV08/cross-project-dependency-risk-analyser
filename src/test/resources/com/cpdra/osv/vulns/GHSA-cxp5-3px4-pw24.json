@@ -1,0 +1,128 @@
+{
+ "id": "GHSA-cxp5-3px4-pw24",
+ "summary": "jackson-databind quadratic forward-reference completion ",
+ "aliases": [
+  "CVE-2026-91777"
+ ],
+ "modified": "2026-09-30T15:46:18.051343022Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+  }
+ ],
+ "database_specific": {
+  "severity": "HIGH"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.19.0"
+      },
+      {
+       "fixed": "2.21.7"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "tools.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "3.0.0"
+      },
+      {
+       "fixed": "3.1.7"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "tools.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "3.2.0"
+      },
+      {
+       "fixed": "3.2.3"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.5.0"
+      },
+      {
+       "fixed": "2.18.11"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "com.fasterxml.jackson.core:jackson-databind",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.22.0"
+      },
+      {
+       "fixed": "2.22.3"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "WEB",
+   "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-cxp5-3px4-pw24"
+  },
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-91777"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/FasterXML/jackson-databind/issues/6204"
+  }
+ ]
+}

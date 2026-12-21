@@ -1,0 +1,52 @@
+{
+ "id": "GHSA-269g-pwp5-87pp",
+ "summary": "TemporaryFolder on unix-like systems does not limit access to created files",
+ "aliases": [
+  "CVE-2020-15250"
+ ],
+ "modified": "2026-09-10T03:48:59.628680062Z",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:H/I:N/A:N"
+  }
+ ],
+ "database_specific": {
+  "severity": "MODERATE"
+ },
+ "affected": [
+  {
+   "package": {
+    "name": "junit:junit",
+    "ecosystem": "Maven"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "4.7"
+      },
+      {
+       "fixed": "4.13.1"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "references": [
+  {
+   "type": "WEB",
+   "url": "https://github.com/junit-team/junit4/security/advisories/GHSA-269g-pwp5-87pp"
+  },
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-15250"
+  },
+  {
+   "type": "WEB",
+   "url": "https://github.com/junit-team/junit4/issues/1676"
+  }
+ ]
+}
