@@ -41,6 +41,50 @@ class InsightsTest {
     }
 
     @Test
+    void stalenessComesFromMavenMetadata() {
+        RiskReport r = analyse(Path.of("samples", "sample3-vulnerable-hospital"), Path.of("samples", "mock-repo"));
+        List<Map<String, Object>> st = Insights.staleness(r);
+        Map<String, Object> guava = find(st, "org.medicare:lab-service", "com.google.guava:guava");
+        assertEquals("33.4.0-jre", guava.get("latest"), "the -jre flavour stays -jre (33.4.0-android is ignored)");
+        assertEquals(2, guava.get("majorsBehind"));
+        assertEquals("major", guava.get("kind"));
+        Map<String, Object> cc = find(st, "org.medicare:reports-service", "commons-collections:commons-collections");
+        assertEquals("3.2.2", cc.get("latest"), "date-style versions like 20040616 are not 'newer'");
+        assertEquals(1, cc.get("newerReleases"));
+        Map<String, Object> log4j = find(st, "org.medicare:patient-service", "org.apache.logging.log4j:log4j-core");
+        assertEquals("2.24.3", log4j.get("latest"), "3.0.0-beta2 is a pre-release and is ignored");
+        assertEquals("minor", log4j.get("kind"));
+        assertTrue(st.stream().noneMatch(x -> x.get("library").equals("mysql:mysql-connector-java")),
+                "no version list available = not reported (never guessed)");
+        assertEquals("major", st.get(0).get("kind"), "sorted: most major versions behind first");
+    }
+
+    @Test
+    void noMetadataMeansNoStalenessAndNoNetwork() {
+        assertTrue(Insights.staleness(analyse(Path.of("samples", "sample3-vulnerable-hospital"))).isEmpty());
+    }
+
+    @Test
+    void stalenessOnlineUsesCentralMetadataAndCachesIt(@TempDir Path cache) throws Exception {
+        FakeTransport net = new FakeTransport(Path.of("samples", "mock-repo"));   // plays Maven Central
+        com.cpdra.resolve.RemoteRepository central =
+                new com.cpdra.resolve.RemoteRepository(com.cpdra.resolve.RemoteRepository.MAVEN_CENTRAL, cache, net);
+        assertTrue(central.availableVersions("org.yaml", "snakeyaml").contains("2.3"));
+        assertTrue(java.nio.file.Files.isRegularFile(cache.resolve("org/yaml/snakeyaml/maven-metadata.xml")));
+        int before = net.requests.size();
+        new com.cpdra.resolve.RemoteRepository(com.cpdra.resolve.RemoteRepository.MAVEN_CENTRAL, cache, net)
+                .availableVersions("org.yaml", "snakeyaml");
+        assertEquals(before, net.requests.size(), "fresh metadata is read from the cache");
+        assertTrue(central.availableVersions("no.such", "lib").isEmpty());
+        assertTrue(central.availableVersions("..", "x").isEmpty(), "path tricks refused");
+    }
+
+    private static Map<String, Object> find(List<Map<String, Object>> list, String project, String library) {
+        return list.stream().filter(x -> x.get("project").equals(project) && x.get("library").equals(library))
+                .findFirst().orElseThrow(() -> new AssertionError(project + " " + library + " not in " + list));
+    }
+
+    @Test
     void copyleftClassification() {
         assertTrue(invokeIsCopyleft("GNU General Public License v3.0"));
         assertTrue(invokeIsCopyleft("AGPL-3.0"));

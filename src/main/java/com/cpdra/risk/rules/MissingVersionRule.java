@@ -29,6 +29,7 @@ public class MissingVersionRule extends AbstractRiskRule {
     @Override
     protected void findRisks(AnalysisContext ctx, List<RiskFinding> results) {
         for (Project p : ctx.getGraph().getProjects()) {
+            List<String> unverifiable = new java.util.ArrayList<>();
             for (Dependency d : p.getDependencies()) {
                 if (d.isRange()) {
                     results.add(finding(Severity.MEDIUM).project(p.getKey()).library(d.getKey())
@@ -40,24 +41,43 @@ public class MissingVersionRule extends AbstractRiskRule {
                     continue;
                 }
                 if (d.getVersionSource() != VersionSource.MISSING) continue;
-                boolean parentUnknown = !p.isParentFound() && d.getRawVersion() == null;
-                String why = d.getRawVersion() == null
-                        ? "no <version> given"
-                        : "version \"" + d.getRawVersion() + "\" could not be resolved (property not defined in this pom or its parents)";
-                if (parentUnknown) {
-                    results.add(finding(Severity.LOW).project(p.getKey()).library(d.getKey()).scope(d.getScopeType())
-                            .problem(d.getKey() + ": no <version> given; it is probably managed by parent "
-                                    + p.getParentKey() + ", which was not found (unverifiable)")
-                            .fix("Add the parent pom to the scan, or use --online / a local ~/.m2 so it can be read.")
-                            .build());
-                } else {
-                    results.add(finding(Severity.MEDIUM).project(p.getKey()).library(d.getKey()).scope(d.getScopeType())
-                            .problem(d.getKey() + ": " + why)
-                            .fix("Write an exact version, or manage it in the parent pom's <dependencyManagement>.")
-                            .build());
+                // A parent or BOM we could not read may well define this version: we cannot tell, so do not
+                // accuse. Such dependencies are collected and reported once per project (below).
+                if (!unavailable(p).isEmpty()) {
+                    unverifiable.add(d.getKey());
+                    continue;
                 }
+                String why = d.getRawVersion() == null
+                        ? "no <version> given and none is managed by a parent or BOM"
+                        : "version \"" + d.getRawVersion() + "\" could not be resolved (property not defined in this pom or its parents)";
+                results.add(finding(Severity.MEDIUM).project(p.getKey()).library(d.getKey()).scope(d.getScopeType())
+                        .problem(d.getKey() + ": " + why)
+                        .fix("Write an exact version, or manage it in the parent pom's <dependencyManagement>.")
+                        .build());
+            }
+            if (!unverifiable.isEmpty()) {
+                // "unknown" is not "risky": one LOW finding per project, not one per dependency
+                results.add(finding(Severity.LOW).project(p.getKey()).scope(null)
+                        .problem(unverifiable.size() + " dependency version(s) could not be checked because "
+                                + String.join(", ", unavailable(p)) + " could not be read (unverifiable): "
+                                + preview(unverifiable))
+                        .fix("Run with --online (Maven Central) or with a local ~/.m2 that has these poms, "
+                                + "or add them to the scanned folder.")
+                        .build());
             }
         }
+    }
+
+    /** Parents/BOMs that could not be read; falls back to the parent when only "not found" is known. */
+    private static List<String> unavailable(Project p) {
+        if (!p.getUnavailablePoms().isEmpty()) return p.getUnavailablePoms();
+        if (!p.isParentFound()) return List.of(p.getParentKey() + ":" + p.getParentVersion());
+        return List.of();
+    }
+
+    private static String preview(List<String> keys) {
+        return keys.size() <= 5 ? String.join(", ", keys)
+                : String.join(", ", keys.subList(0, 5)) + " and " + (keys.size() - 5) + " more";
     }
 
     private static String bound(Dependency d) {

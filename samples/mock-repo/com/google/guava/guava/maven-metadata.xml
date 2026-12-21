@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Trimmed for the offline demo: NOT necessarily the real current versions. -->
+<metadata>
+  <groupId>com.google.guava</groupId>
+  <artifactId>guava</artifactId>
+  <versioning>
+    <latest>33.4.0-jre</latest>
+    <release>33.4.0-jre</release>
+    <versions>
+      <version>31.1-android</version>
+      <version>31.1-jre</version>
+      <version>32.0.0-android</version>
+      <version>32.0.0-jre</version>
+      <version>32.1.2-jre</version>
+      <version>33.4.0-android</version>
+      <version>33.4.0-jre</version>
+    </versions>
+  </versioning>
+</metadata>

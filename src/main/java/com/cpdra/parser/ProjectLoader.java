@@ -38,6 +38,7 @@ public class ProjectLoader {
 
     private final int maxDepth;
     private final PomRepository repository;
+    private boolean scanSourceFolders;
     private final List<String> warnings = new ArrayList<>();
     private Map<String, PomModel> lastRawModels = new LinkedHashMap<>();
 
@@ -48,6 +49,15 @@ public class ProjectLoader {
     public ProjectLoader(int maxDepth, PomRepository repository) {
         this.maxDepth = Math.max(1, maxDepth);
         this.repository = repository == null ? PomRepository.NONE : repository;
+    }
+
+    /**
+     * Whether to look inside a module's src/ folder. Off by default: real projects keep pom.xml files there only
+     * as test fixtures or archetype templates (Apache Maven itself has hundreds), which are not real projects.
+     */
+    public ProjectLoader scanSourceFolders(boolean on) {
+        this.scanSourceFolders = on;
+        return this;
     }
 
     /** Version-1 style API: returns the projects; read warnings with {@link #getWarnings()}. */
@@ -146,10 +156,15 @@ public class ProjectLoader {
     private List<Path> findBuildFiles(Path folder) throws IOException {
         List<Path> found = new ArrayList<>();
         List<Path> tooDeep = new ArrayList<>();
+        int[] sourceFolders = {0};
         Files.walkFileTree(folder, EnumSet.noneOf(FileVisitOption.class), maxDepth, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
                 if (!dir.equals(folder) && isIgnored(dir)) return FileVisitResult.SKIP_SUBTREE;
+                if (!scanSourceFolders && !dir.equals(folder) && isModuleSourceFolder(dir)) {
+                    sourceFolders[0]++;
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
                 return FileVisitResult.CONTINUE;
             }
 
@@ -174,8 +189,22 @@ public class ProjectLoader {
             warnings.add("Scan depth limit (" + maxDepth + ") reached: " + tooDeep.size()
                     + " folder(s) were NOT searched, e.g. " + tooDeep.get(0) + ". Use --max-depth to go deeper.");
         }
+        if (sourceFolders[0] > 0 && found.isEmpty()) {
+            warnings.add("No projects found outside src/ folders; build files inside src/ are skipped as test "
+                    + "fixtures. Use --scan-src to include them.");
+        }
         Collections.sort(found);
         return found;
+    }
+
+    /** A folder called "src" next to a build file: the source tree of a module. */
+    private static boolean isModuleSourceFolder(Path dir) {
+        Path name = dir.getFileName();
+        if (name == null || !name.toString().equals("src") || dir.getParent() == null) return false;
+        for (String build : new String[]{"pom.xml", "build.gradle", "build.gradle.kts", "package.json"}) {
+            if (Files.isRegularFile(dir.getParent().resolve(build))) return true;
+        }
+        return false;
     }
 
     private static boolean isIgnored(Path dir) {

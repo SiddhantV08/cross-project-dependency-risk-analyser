@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Trimmed for the offline demo: NOT necessarily the real current versions. -->
+<metadata>
+  <groupId>org.apache.commons</groupId>
+  <artifactId>commons-text</artifactId>
+  <versioning>
+    <latest>1.13.0</latest>
+    <release>1.13.0</release>
+    <versions>
+      <version>1.9</version>
+      <version>1.10.0</version>
+      <version>1.11.0</version>
+      <version>1.12.0</version>
+      <version>1.13.0</version>
+    </versions>
+  </versioning>
+</metadata>

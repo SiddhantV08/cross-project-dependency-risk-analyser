@@ -37,6 +37,7 @@ public final class AnalysisConfig {
     private final double exploitedMultiplier;
     // --- loading and resolution
     private final int maxScanDepth;
+    private final boolean scanSourceFolders;
     private final boolean transitive;
     private final int maxTransitiveDepth;
     private final List<Path> repositories;
@@ -66,6 +67,7 @@ public final class AnalysisConfig {
         this.overallMaxBlend = b.overallMaxBlend;
         this.exploitedMultiplier = b.exploitedMultiplier;
         this.maxScanDepth = b.maxScanDepth;
+        this.scanSourceFolders = b.scanSourceFolders;
         this.transitive = b.transitive;
         this.maxTransitiveDepth = b.maxTransitiveDepth;
         this.repositories = List.copyOf(b.repositories);
@@ -106,6 +108,7 @@ public final class AnalysisConfig {
         b.overallMaxBlend = overallMaxBlend;
         b.exploitedMultiplier = exploitedMultiplier;
         b.maxScanDepth = maxScanDepth;
+        b.scanSourceFolders = scanSourceFolders;
         b.transitive = transitive;
         b.maxTransitiveDepth = maxTransitiveDepth;
         b.repositories = new ArrayList<>(repositories);
@@ -135,6 +138,9 @@ public final class AnalysisConfig {
     public double getOverallMaxBlend() { return overallMaxBlend; }
     public double getExploitedMultiplier() { return exploitedMultiplier; }
     public int getMaxScanDepth() { return maxScanDepth; }
+
+    /** False (default): build files inside a module's src/ folder (test fixtures, templates) are not projects. */
+    public boolean isScanSourceFolders() { return scanSourceFolders; }
     public boolean isTransitive() { return transitive; }
     public int getMaxTransitiveDepth() { return maxTransitiveDepth; }
     public List<Path> getRepositories() { return repositories; }
@@ -164,6 +170,7 @@ public final class AnalysisConfig {
         private double overallMaxBlend = 0.5;
         private double exploitedMultiplier = 1.5;
         private int maxScanDepth = 12;
+        private boolean scanSourceFolders;
         private boolean transitive = true;
         private int maxTransitiveDepth = 20;
         private List<Path> repositories = new ArrayList<>();
@@ -257,6 +264,11 @@ public final class AnalysisConfig {
 
         public Builder exploitedMultiplier(double m) {
             this.exploitedMultiplier = Math.max(1, m);
+            return this;
+        }
+
+        public Builder scanSourceFolders(boolean on) {
+            this.scanSourceFolders = on;
             return this;
         }
 

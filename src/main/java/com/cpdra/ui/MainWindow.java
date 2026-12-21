@@ -67,6 +67,7 @@ public class MainWindow extends JFrame implements AnalysisListener {
     private final DsmPanel dsmPanel = new DsmPanel();
     private final MonteCarloPanel monteCarloPanel = new MonteCarloPanel();
     private final WhatIfPanel whatIfPanel = new WhatIfPanel();
+    private final InsightsPanel insightsPanel = new InsightsPanel();
     private final JTabbedPane tabs = new JTabbedPane();
     private final JLabel summaryLabel = new JLabel("Open a folder that contains pom.xml files to begin.");
     private final JComboBox<String> sampleBox = new JComboBox<>();
@@ -89,7 +90,7 @@ public class MainWindow extends JFrame implements AnalysisListener {
         // Toolbar
         JToolBar bar = new JToolBar();
         bar.setFloatable(false);
-        JButton openButton = new JButton("Open folder...");
+        JButton openButton = new JButton("Open folder or zip...");
         openButton.addActionListener(e -> chooseFolder());
         bar.add(openButton);
         bar.addSeparator();
@@ -169,6 +170,7 @@ public class MainWindow extends JFrame implements AnalysisListener {
         tabs.addTab("Matrix (DSM)", dsmPanel);
         tabs.addTab("Blast radius simulation", monteCarloPanel);
         tabs.addTab("What-if & fix plan", whatIfPanel);
+        tabs.addTab("Insights", insightsPanel);
         tabs.addTab("Warnings", new JScrollPane(warningsArea));
 
         getContentPane().setLayout(new BorderLayout());
@@ -202,10 +204,23 @@ public class MainWindow extends JFrame implements AnalysisListener {
 
     private void chooseFolder() {
         JFileChooser chooser = new JFileChooser(findSamplesFolder().toFile());
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setDialogTitle("Choose a folder that contains projects with pom.xml files");
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            startAnalysis(chooser.getSelectedFile().toPath());
+        chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Folders and .zip archives", "zip"));
+        chooser.setDialogTitle("Choose a folder (or .zip) that contains projects with pom.xml files");
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        Path chosen = chooser.getSelectedFile().toPath();
+        if (!com.cpdra.util.ZipInput.isZip(chosen)) {
+            startAnalysis(chosen);
+            return;
+        }
+        try {
+            // extracted copies are deleted when the app exits
+            Path dir = com.cpdra.util.ZipInput.extract(chosen);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> com.cpdra.util.ZipInput.deleteQuietly(dir)));
+            startAnalysis(dir);
+        } catch (java.io.IOException e) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Could not read " + chosen.getFileName() + ":\n"
+                    + e.getMessage(), "Open zip", javax.swing.JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -299,6 +314,7 @@ public class MainWindow extends JFrame implements AnalysisListener {
             dsmPanel.setReport(report);
             monteCarloPanel.setReport(report);
             whatIfPanel.setReport(report);
+            insightsPanel.setReport(report);
             exportButton.setEnabled(true);
             for (int i = 0; i < sampleBox.getItemCount(); i++) {
                 if (sampleBox.getItemAt(i).equals(report.getSourceName())) sampleBox.setSelectedIndex(i);

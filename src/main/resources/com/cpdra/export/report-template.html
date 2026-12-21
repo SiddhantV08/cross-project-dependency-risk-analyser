@@ -500,8 +500,9 @@
     var ib = $("insights");
     ib.textContent = "";
     (D.insights.copyleftLicenses || []).forEach(function (l) { ib.appendChild(el("div", null, "License: " + name(l.project) + " ships " + l.library + " (" + l.license + ") via " + l.path.join(" \u2192 "))); });
+    (D.insights.staleness || []).forEach(function (x) { ib.appendChild(el("div", null, "Outdated: " + name(x.project) + " uses " + x.library + " " + x.current + ", newest " + x.latest + " (" + x.kind + "; " + x.majorsBehind + " major, " + x.newerReleases + " newer releases)")); });
     (D.insights.changeCoupling || []).forEach(function (c) { ib.appendChild(el("div", null, "Hidden coupling: " + c.projects.map(name).join(" + ") + " changed together in " + c.changedTogether + " commits (" + Math.round(c.coupling * 100) + "%) without a declared dependency")); });
-    if (!ib.childNodes.length) ib.textContent = "No copyleft licenses and no hidden change coupling found.";
+    if (!ib.childNodes.length) ib.textContent = "No outdated libraries (with known version lists), no copyleft licenses and no hidden change coupling found.";
   }
   if (!D.warnings.length) $("wlist").appendChild(el("li", null, "No warnings."));
   D.warnings.forEach(function (w) { $("wlist").appendChild(el("li", null, w)); });

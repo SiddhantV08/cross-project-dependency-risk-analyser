@@ -129,9 +129,22 @@ These are all new features; none of them existed in version 1. None of them chan
 | Insights (stretch) | GPL/AGPL license check and git change coupling; informational only |
 | Mock repository | `legacy-utils` now declares a GPL license and `log4j-core 2.14.1` its Apache license (for `--insights`); resolution results are unchanged |
 
-Stretch items not done: staleness ("how far behind the latest release", which needs `maven-metadata.xml` from
-Maven Central). License data is read only from poms that are available locally or via `--online`. Gradle and
+License data is read only from poms that are available locally or via `--online`. Gradle and
 package.json projects are parsed, but they get no transitive resolution and no patches.
+
+## Phase 4: staleness and real-world inputs
+
+| Change | Details |
+|---|---|
+| Staleness check | `PomRepository.availableVersions` reads `maven-metadata.xml` (local repositories, or Maven Central with `--online`, cached for 24 h). `Insights.staleness` reports direct dependencies behind the newest stable release of the same flavour. Shown in `--insights`, the Insights tab and the HTML report. Not scored |
+| Mock repository | `maven-metadata.xml` files added for 8 libraries (trimmed lists for the offline demo, not the real current versions) |
+| Reactor SNAPSHOTs | a module depending on a sibling at the same `-SNAPSHOT` version as both projects is no longer flagged: they are built together. Apache Maven went from 370 to 116 SNAPSHOT findings. sample2 (separate projects) is still flagged |
+| Fixture poms | build files in a module's `src/` folder are skipped (`--scan-src` to include them). Apache Maven went from 1,319 "projects" to its 97 real modules |
+| Unreadable parents/BOMs | `Project.getUnavailablePoms()`. Dependencies whose version may come from them give ONE LOW finding per project ("N versions could not be checked") instead of one per dependency. petclinic offline went from 52 (103 findings) to 5 (10 findings) |
+| `<name>${project.artifactId}</name>` | now resolved like other properties (it was shown literally) |
+| .zip input | CLI and GUI accept a .zip. Only build files are extracted, zip slip and oversized archives are refused, and the temp folder is deleted |
+
+Sample scores are unchanged (golden tests).
 
 ## Final comparison with version 1
 

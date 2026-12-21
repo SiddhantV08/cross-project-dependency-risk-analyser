@@ -87,6 +87,7 @@ public class EffectiveModelBuilder {
         List<PomModel> chain = new ArrayList<>();
         chain.add(model);
         boolean parentFound = true;
+        String missingParent = null;
         Set<String> seen = new HashSet<>();
         seen.add(model.getKey());
         PomModel current = model;
@@ -94,6 +95,7 @@ public class EffectiveModelBuilder {
             PomModel parent = lookup.findParent(current);
             if (parent == null) {
                 parentFound = false; // a parent or grandparent is outside the scan and not in any repository
+                missingParent = current.parent.groupId + ":" + current.parent.artifactId + ":" + current.parent.version;
                 break;
             }
             if (!seen.add(parent.getKey())) { // parent loop: stop instead of spinning forever
@@ -129,6 +131,7 @@ public class EffectiveModelBuilder {
         // 3. dependencyManagement: child first, then parents; BOM imports after explicit entries.
         Map<String, ManagedEntry> managed = new LinkedHashMap<>();
         List<PomModel.RawDependency> bomImports = new ArrayList<>();
+        List<String> missingBoms = new ArrayList<>();
         for (int i = 0; i < chain.size(); i++) {
             PomModel m = chain.get(i);
             VersionSource source = i == 0 ? VersionSource.MANAGED : VersionSource.PARENT_MANAGED;
@@ -151,7 +154,11 @@ public class EffectiveModelBuilder {
                 String a = resolve(bom.artifactId, props);
                 String v = resolve(bom.version, props);
                 PomModel bomModel = (g == null || a == null || v == null) ? null : lookup.find(g, a, v);
-                if (bomModel == null) continue;
+                if (bomModel == null) {
+                    missingBoms.add((g == null ? bom.groupId : g) + ":" + (a == null ? bom.artifactId : a) + ":"
+                            + (v == null ? bom.version : v));
+                    continue;
+                }
                 try {
                     Project bomProject = build(bomModel, bomDepth + 1);
                     for (Map.Entry<String, Version> e : bomProject.getManagedVersions().entrySet()) {
@@ -164,9 +171,11 @@ public class EffectiveModelBuilder {
             }
         }
 
+        // <name>${project.artifactId}</name> is common: resolve it like any other value
+        String name = model.name == null ? null : resolve(model.name, props);
         Project.Builder builder = new Project.Builder(groupId, model.artifactId)
                 .version(projectVersion)
-                .name(model.name)
+                .name(name)
                 .sourceFile(model.file)
                 .packaging(model.packaging)
                 .ecosystem("maven")
@@ -177,6 +186,8 @@ public class EffectiveModelBuilder {
         for (Map.Entry<String, ManagedEntry> e : managed.entrySet()) {
             builder.managedVersion(e.getKey(), e.getValue().version);
         }
+        builder.unavailablePom(missingParent);
+        for (String b : missingBoms) builder.unavailablePom(b);
 
         // 4. Dependencies: own first, then inherited from parents (a child's declaration wins).
         Set<String> declared = new LinkedHashSet<>();

@@ -24,7 +24,7 @@ public final class CliOptions {
     }
 
     public static final String USAGE = String.join("\n",
-            "Usage: java -cp build/classes com.cpdra.Main --cli <folder> [options]",
+            "Usage: java -cp build/classes com.cpdra.Main --cli <folder or .zip> [options]",
             "",
             "Reports (any number; the format can also come from --out's file name):",
             "  --out <file>              .html .csv .json .sarif .cdx.json (picked by extension)",
@@ -42,11 +42,12 @@ public final class CliOptions {
             "  --no-transitive           only direct dependencies",
             "  --tree-file <file>        use 'mvn dependency:tree' output instead of resolving",
             "  --max-depth <n>           folder scan depth (default 12)",
+            "  --scan-src                also scan build files inside module src/ folders (test fixtures)",
             "  --test-scope include|downweight|exclude   test/provided vulnerabilities (default downweight)",
             "Fixing:",
             "  --fix-plan                print the ranked fix plan",
             "  --patches <dir>           write unified-diff .patch files (your poms are never changed)",
-            "  --insights                informational: copyleft licenses, hidden change coupling from git history",
+            "  --insights                informational: outdated libraries, copyleft licenses, git change coupling",
             "Monte Carlo:",
             "  --trials <n>  --seed <n>  blast-radius simulation (default 10000 trials, seed 42; 0 = off)",
             "Other:",
@@ -69,6 +70,7 @@ public final class CliOptions {
     boolean noTransitive;
     Path treeFile;
     Integer maxDepth;
+    boolean scanSrc;
     TestScopePolicy testScope;
     boolean fixPlan;
     boolean insights;
@@ -109,6 +111,7 @@ public final class CliOptions {
                 case "--no-transitive": o.noTransitive = true; break;
                 case "--tree-file": o.treeFile = path(args, ++i, a); break;
                 case "--max-depth": o.maxDepth = number(args, ++i, a); break;
+                case "--scan-src": o.scanSrc = true; break;
                 case "--test-scope":
                     try {
                         o.testScope = TestScopePolicy.valueOf(value(args, ++i, a).toUpperCase());

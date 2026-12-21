@@ -30,6 +30,8 @@ public final class Project extends Component {
     private final String parentVersion;
     private final boolean parentFound;              // false if a parent is declared but could not be read
     private final List<String> licenses;
+    /** Parents and BOMs this project's build uses but that could not be read (e.g. spring-boot-starter-parent offline). */
+    private final List<String> unavailablePoms;
 
     /** Short constructor kept from version 1 (tests and simple callers). */
     public Project(String groupId, String artifactId, Version version, String name, Path sourceFile) {
@@ -53,6 +55,7 @@ public final class Project extends Component {
         this.parentVersion = b.parentVersion;
         this.parentFound = b.parentFound;
         this.licenses = List.copyOf(b.licenses);
+        this.unavailablePoms = List.copyOf(b.unavailablePoms);
     }
 
     @Override
@@ -116,11 +119,20 @@ public final class Project extends Component {
         return licenses;
     }
 
+    /**
+     * "groupId:artifactId:version" of parents and imported BOMs that were needed but not found. When this is
+     * not empty, a missing version may simply be defined there: the analysis cannot tell.
+     */
+    public List<String> getUnavailablePoms() {
+        return unavailablePoms;
+    }
+
     /** A builder pre-filled with this project's values, to make a changed copy. */
     public Builder toBuilder() {
         Builder b = new Builder(getGroupId(), getArtifactId())
                 .version(version).name(name).sourceFile(sourceFile).packaging(packaging).ecosystem(ecosystem)
                 .parent(parentKey, parentVersion, parentFound).licenses(licenses);
+        b.unavailablePoms.addAll(unavailablePoms);
         b.dependencies.addAll(dependencies);
         b.managedVersions.putAll(managedVersions);
         return b;
@@ -153,6 +165,7 @@ public final class Project extends Component {
         private String parentVersion;
         private boolean parentFound = true;
         private List<String> licenses = new ArrayList<>();
+        private final List<String> unavailablePoms = new ArrayList<>();
 
         public Builder(String groupId, String artifactId) {
             this.groupId = groupId;
@@ -191,6 +204,11 @@ public final class Project extends Component {
 
         public Builder managedVersion(String key, Version v) {
             if (key != null && v != null) managedVersions.putIfAbsent(key, v);
+            return this;
+        }
+
+        public Builder unavailablePom(String coordinate) {
+            if (coordinate != null && !unavailablePoms.contains(coordinate)) unavailablePoms.add(coordinate);
             return this;
         }
 

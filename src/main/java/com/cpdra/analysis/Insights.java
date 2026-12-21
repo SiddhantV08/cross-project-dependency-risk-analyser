@@ -29,6 +29,9 @@ import java.util.concurrent.TimeUnit;
  * <ul>
  *   <li><b>Copyleft licenses</b>: production dependencies (direct or transitive) whose pom declares a GPL/AGPL
  *       license. Works offline with any repository that has the poms.</li>
+ *   <li><b>Staleness</b>: direct dependencies behind the newest stable release, read from maven-metadata.xml
+ *       (local repositories, or Maven Central with --online). Reported as how many major versions and how many
+ *       releases behind.</li>
  *   <li><b>Hidden change coupling</b>: if the folder is a git repository, projects whose files are changed in
  *       the same commits again and again, although neither declares a dependency on the other. That usually
  *       means a hidden contract (shared database, copied code, a REST API) the poms do not show.</li>
@@ -48,6 +51,7 @@ public final class Insights {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("copyleftLicenses", copyleftLicenses(report));
         out.put("changeCoupling", changeCoupling(report, maxCommits));
+        out.put("staleness", staleness(report));
         return out;
     }
 
@@ -93,6 +97,112 @@ public final class Insights {
         String l = license.toLowerCase(Locale.ROOT);
         if (l.contains("lesser") || l.contains("lgpl") || l.contains("library general") || l.contains("exception")) return false;
         return l.contains("gpl") || l.contains("general public license") || l.contains("affero");
+    }
+
+    // ------------------------------------------------------------------ staleness
+
+    /**
+     * Direct external dependencies that are behind the newest stable release. A library is listed once per
+     * project. Without metadata (offline, nothing in the local repositories) the list is simply empty.
+     */
+    public static List<Map<String, Object>> staleness(RiskReport report) {
+        Workspace ws = report.getWorkspace();
+        List<Map<String, Object>> out = new ArrayList<>();
+        Map<String, List<com.cpdra.model.Version>> known = new HashMap<>();
+        for (Project p : ws.getProjects()) {
+            if (!"maven".equals(p.getEcosystem())) continue;   // maven-metadata.xml only describes Maven libraries
+            for (Dependency d : p.getDependencies()) {
+                if (d.getVersion() == null || report.getGraph().isInternal(d.getKey())) continue;
+                List<com.cpdra.model.Version> versions = known.computeIfAbsent(d.getKey(), k -> stableVersions(ws, k));
+                com.cpdra.model.Version latest = newestLike(d.getVersion(), versions);
+                if (latest == null || !latest.isNewerThan(d.getVersion())) continue;
+                int newer = 0;
+                for (com.cpdra.model.Version v : versions) {
+                    if (v.isNewerThan(d.getVersion()) && comparable(d.getVersion(), v)) newer++;
+                }
+                int majors = major(latest) - major(d.getVersion());
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("project", p.getKey());
+                m.put("library", d.getKey());
+                m.put("current", d.getVersion().getText());
+                m.put("latest", latest.getText());
+                m.put("majorsBehind", Math.max(0, majors));
+                m.put("newerReleases", newer);
+                m.put("kind", majors > 0 ? "major" : minor(latest) > minor(d.getVersion()) ? "minor" : "patch");
+                out.add(m);
+            }
+        }
+        out.sort((a, b) -> {
+            int c = Integer.compare((Integer) b.get("majorsBehind"), (Integer) a.get("majorsBehind"));
+            return c != 0 ? c : Integer.compare((Integer) b.get("newerReleases"), (Integer) a.get("newerReleases"));
+        });
+        return out;
+    }
+
+    private static List<com.cpdra.model.Version> stableVersions(Workspace ws, String key) {
+        int c = key.indexOf(':');
+        List<com.cpdra.model.Version> out = new ArrayList<>();
+        List<String> texts;
+        try {
+            texts = ws.getRepository().availableVersions(key.substring(0, c), key.substring(c + 1));
+        } catch (RuntimeException e) {
+            return out;
+        }
+        for (String t : texts) {
+            com.cpdra.model.Version v = com.cpdra.model.Version.parseOrNull(t);
+            if (v != null && !v.isSnapshot() && !v.isPreRelease()) out.add(v);
+        }
+        return out;
+    }
+
+    /**
+     * The newest version of the same "kind" as the current one:
+     * same flavour suffix (guava -jre stays -jre) and no date-style versions such as commons-collections
+     * "20040616", which Maven ordering would otherwise put above 3.2.2.
+     */
+    static com.cpdra.model.Version newestLike(com.cpdra.model.Version current, List<com.cpdra.model.Version> versions) {
+        com.cpdra.model.Version best = null;
+        for (com.cpdra.model.Version v : versions) {
+            if (comparable(current, v) && (best == null || v.isNewerThan(best))) best = v;
+        }
+        return best;
+    }
+
+    /** Same flavour, and not a date-style version unless the current one is one too. */
+    private static boolean comparable(com.cpdra.model.Version current, com.cpdra.model.Version v) {
+        return sameFlavour(current, v) && (major(current) >= 1000 || major(v) < 1000);
+    }
+
+    private static boolean sameFlavour(com.cpdra.model.Version a, com.cpdra.model.Version b) {
+        return flavour(a.getText()).equals(flavour(b.getText()));
+    }
+
+    private static String flavour(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        for (String f : new String[]{"-jre", "-android", ".final", ".release", ".ga"}) {
+            if (t.endsWith(f)) return f.startsWith("-") ? f : "";   // .Final/.RELEASE/.GA are just "release"
+        }
+        return "";
+    }
+
+    private static int major(com.cpdra.model.Version v) {
+        return number(v.getText(), 0);
+    }
+
+    private static int minor(com.cpdra.model.Version v) {
+        return number(v.getText(), 1);
+    }
+
+    /** The n-th leading number of a version text ("2.17.1" -> 2, 17, 1); 0 if missing; capped for huge numbers. */
+    private static int number(String text, int index) {
+        String[] parts = text.split("[.\\-]");
+        if (index >= parts.length) return 0;
+        String digits = parts[index].replaceAll("^(\\d{1,9}).*$", "$1");
+        try {
+            return digits.matches("\\d+") ? Integer.parseInt(digits) : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     // ------------------------------------------------------------------ git change coupling

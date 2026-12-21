@@ -1,0 +1,202 @@
+# How it works, from scratch
+
+This explains the project for someone who has never seen it. It covers what problem it solves, every piece of
+technology in it, and how the pieces fit together.
+
+---
+
+## 1. The problem
+
+Modern software is not written from zero. A Java project uses dozens of **libraries** that other people wrote
+(for logging, JSON, databases...). A company has many **projects**, and they use each other too: the "billing"
+service uses the "customer" library, which uses "common-utils".
+
+That web of "who uses what" is the **dependency graph**. It hides risks nobody sees by looking at one project:
+
+| Risk | Example |
+|---|---|
+| Vulnerable library | a project uses log4j 2.14.1, which has **Log4Shell** (attackers can run code on your server) |
+| Circular dependency | A needs B, B needs C, C needs A: none can be built or released alone |
+| Single point of failure | 30 projects depend on "core": one bug there breaks all 30 |
+| Version conflict | two projects use different versions of the same library, so behaviour differs |
+| Missing / SNAPSHOT version | the build may pick a different version tomorrow, so builds are not repeatable |
+
+The app reads all the projects in a folder, builds that graph, finds these risks, gives every project a **risk
+score from 0 to 100**, and suggests (and even writes) the fixes.
+
+## 2. Maven and pom.xml (the input)
+
+**Maven** is the standard build tool for Java. Every Maven project has a `pom.xml` file ("Project Object Model")
+that says who the project is and what it needs:
+
+```xml
+<project>
+  <groupId>org.medicare</groupId>          <!-- organisation -->
+  <artifactId>patient-service</artifactId> <!-- project name -->
+  <version>1.0.0</version>
+  <dependencies>
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-core</artifactId>
+      <version>2.14.1</version>            <!-- the vulnerable one -->
+    </dependency>
+  </dependencies>
+</project>
+```
+
+`groupId:artifactId` is the unique name of a project or library; this app calls it the **key**. Real poms are more
+complicated than this, and the parser handles all of the following:
+
+- **Properties**: `<version>${log4j.version}</version>`, where the value is defined elsewhere.
+- **Parent poms**: a child inherits properties and settings from a parent pom, which can have its own parent.
+- **dependencyManagement**: the parent says "whoever uses log4j, use 2.17.2", and children leave the version out.
+- **BOMs** (`scope=import`): a whole list of managed versions imported from another pom (Spring Boot does this).
+- **Scopes**: `test` dependencies are only used by tests, so they are not shipped and count for less.
+- **Transitive dependencies**: you use A, A uses B, so you also ship B. Log4Shell usually arrived this way.
+
+## 3. The pipeline (what happens when you press "Analyse")
+
+```
+folder/zip ──► 1. find build files ──► 2. parse XML ──► 3. resolve versions (parents, properties, BOMs)
+          ──► 4. resolve transitive dependencies ──► 5. build the graph ──► 6. run the risk rules
+          ──► 7. score projects ──► 8. simulate fixes / Monte Carlo ──► 9. show (GUI) or export (HTML, JSON...)
+```
+
+| Step | Package | What it does |
+|---|---|---|
+| 1 | `parser` (ProjectLoader) | walks the folder and finds `pom.xml`, `build.gradle` and `package.json`; skips `target/`, `.git/` and `src/` fixtures |
+| 2 | `parser` (PomParser) | reads the XML with the JDK's built-in DOM parser, with external entities disabled (blocks XXE attacks). A broken file becomes a warning and never crashes the app |
+| 3 | `parser` (EffectiveModelBuilder) | computes the "effective" pom the way Maven does: walks the parent chain, fills in `${properties}`, applies managed versions and BOMs |
+| 4 | `resolve` | reads library poms from `~/.m2`, the bundled mock repository, or Maven Central (`--online`), using Maven's rules: nearest version wins, exclusions, optional, scope propagation |
+| 5 | `graph` | nodes = projects and libraries, edges = "uses" |
+| 6 | `risk.rules` | six rules, each a separate class |
+| 7 | `analysis` (RiskScorer) | the score formula (section 5) |
+| 8 | `sim`, `analysis` | what-if simulator, fix plan, Monte Carlo |
+| 9 | `ui`, `export` | Swing window; HTML, CSV, JSON, SARIF and SBOM files |
+
+## 4. The algorithms (computer-science part)
+
+| Algorithm | Used for | Idea in one line |
+|---|---|---|
+| **Tarjan's SCC** | finding circular dependencies | one depth-first pass groups nodes that can all reach each other (a "strongly connected component" = a tangle of loops) |
+| **Johnson's algorithm** | listing every loop inside a tangle | enumerates each elementary cycle exactly once (capped at 200) |
+| **Greedy feedback-arc-set** | "which dependency should I cut?" | repeatedly removes the edge that breaks the most loops, preferring edges into rarely-used projects |
+| **BFS** (breadth-first search) | blast radius | walks the dependents level by level: "if X breaks, who is hit?" |
+| **Topological order / condensation** | dependency depth, matrix order | after shrinking each tangle to a single node the graph has no loops, so it can be ordered |
+| **Fruchterman-Reingold** | drawing the graph | physics simulation: nodes repel, edges pull like springs, and it settles into a readable picture |
+| **Monte Carlo simulation** | probabilistic blast radius | 10,000 random "what if these projects fail" trials; average how many projects go down |
+| **LCS diff** | patch files | longest common subsequence between the old and new pom gives the `-`/`+` lines of a unified diff |
+| **Maven version ordering** | "is 2.16.0 older than 2.17.1?" | `1.0-alpha < 1.0-beta < 1.0-rc < 1.0-SNAPSHOT < 1.0 < 1.0-sp`; numbers use BigInteger so huge ones never crash |
+
+Each algorithm is written iteratively (an explicit stack instead of recursion), so a graph with 20,000 nodes cannot
+cause a StackOverflowError. The tests check this.
+
+## 5. The score (maths part)
+
+Full details are in [SCORING.md](SCORING.md). In short:
+
+1. **Own risk**: each finding has a weight (LOW 1, MEDIUM 3, HIGH 7, CRITICAL 15), reduced ×0.25 for test-only
+   libraries and raised ×1.5 if the CVE is *known to be exploited* (CISA KEV list). The weights are summed and
+   passed through a **saturating curve**, `100 · (1 − e^(−sum/20))`. That way 5 criticals score higher than 3,
+   but the score never passes 100.
+2. **Inherited risk**: if you depend on a risky project, half of its risk is passed to you. This is the
+   "cross-project" part: a clean-looking project that uses a toxic module is not clean.
+3. **Criticality**: projects that many others depend on get a boost, because their failure spreads.
+4. **Overall score**: 50 % worst project + 50 % weighted average, so one disaster among 20 clean projects still
+   shows up.
+
+## 6. Vulnerability data
+
+- **Offline (default)**: a built-in JSON database of 16 well-known CVEs. Each entry was checked against OSV.dev,
+  with exact affected version ranges, for example Log4Shell = `[2.0-beta9, 2.15.0)` plus backport branches.
+- **Online (`--online`)**:
+  - **OSV.dev**, Google's free open vulnerability database, with every known Maven CVE.
+  - **CISA KEV**, the US government's list of vulnerabilities *actually being exploited*.
+  - **EPSS**, the probability that a vulnerability gets exploited in the next 30 days.
+  - All three are cached in `~/.cpdra/cache`. If the network fails the app says so and continues offline.
+
+## 7. Software-engineering / OOM part (design patterns)
+
+| Pattern | Where | Why |
+|---|---|---|
+| **Strategy** | `RiskRule`, with one class per rule | add a rule without touching the others |
+| **Template Method** | `AbstractRiskRule.check()` fixes the steps; subclasses fill in `findRisks()` | the common steps (filtering, suppression) live in one place |
+| **Factory** | `ParserFactory` picks a pom/gradle/npm parser; `ReportExporter.forFile()` picks HTML/CSV/JSON... from the file name | callers don't need to know the concrete classes |
+| **Singleton** | `VulnerabilityDatabase`, `AppSettings` (GUI preferences) | one shared instance |
+| **Observer** | `AnalysisListener`; the window listens to the analyser | the analyser doesn't know about the GUI |
+| **Builder** | `AnalysisConfig`, `RiskFinding`, `Project` | immutable objects with many optional fields |
+| **Command** | what-if edits (`WhatIfCommand`) with undo/redo | each edit is an object that can be replayed or undone |
+| **Composite** | `ChainRepository` (several repositories act as one), `Commands.All` | treat a group like a single item |
+| **Decorator** | `SwingAnalysisListener` moves callbacks onto the GUI thread | thread safety in one place |
+
+**Immutability**: configuration, findings and projects never change after they are created. The simulator
+therefore makes edited *copies*, which is what makes undo/redo and background threads safe.
+
+**Threads**: Swing requires GUI changes on one thread (the EDT). Long work (analysis, layout, fix plan) runs in
+`SwingWorker` background threads, and results are handed back to the EDT.
+
+## 8. Security inside the tool itself
+
+The input is untrusted (someone else's zip or repo), so the tool defends itself:
+
+- **XML**: DTDs and external entities are disabled (XXE), and DOCTYPE bombs are refused.
+- **Paths**: coordinates like `../../etc` are rejected before they are used as file paths.
+- **Zips**: "zip slip" entries are refused, size and entry count are capped, and only build files are unpacked.
+- **Patches**: the tool *never* edits your poms. It writes `.patch` files that you review and apply yourself.
+- **HTML report**: every name is escaped, and the embedded JSON cannot close its `<script>` tag.
+
+## 9. Output formats
+
+| Format | For whom |
+|---|---|
+| GUI (Swing) | interactive exploration: graph, matrix, simulator |
+| HTML | a single file that works offline and can be shared with a teacher or a team |
+| CSV | Excel |
+| JSON | other programs; also the baseline for "what changed since last scan" |
+| **SARIF** | the standard format GitHub code scanning reads, so findings show up in pull requests |
+| **CycloneDX SBOM** | "Software Bill of Materials", the industry-standard list of everything you ship |
+| exit codes 0/1/2 | CI pipelines: `--fail-on HIGH` fails the build when a HIGH finding appears |
+
+## 10. Why there is no machine-learning model (and where one *could* fit)
+
+The question "can we train a model so it works on any project?" comes up often. The short answer is that it
+already works on any project, and a model would make it *worse* at its core job:
+
+- **Nothing is learned from the samples.** The samples are demo inputs. The rules read the standard Maven file
+  format, which is the same for every project in the world. Proof: it was run on two real repositories it had
+  never seen, spring-petclinic-microservices (9 projects) and Apache Maven (97 modules, 1,600 pom files,
+  2.5 seconds). Running them found real-world gaps: fixture poms in `src/`, reactor SNAPSHOTs, and unreadable
+  parent poms. Those were fixed in code, and every fix has a test.
+- **The questions have exact answers.** "Is log4j 2.14.1 inside the Log4Shell range?" and "Is there a loop
+  A → B → A?" are facts. A parser and a graph algorithm answer them 100 % correctly and can explain why (the
+  dependency path, the CVE). A trained model would only *guess* them with some error rate.
+- **There is no training data.** Supervised learning needs thousands of projects labelled "risky / safe" by
+  experts. No such dataset exists for this.
+
+Places where ML *would* make sense, as future work:
+
+1. **Predicting exploitation.** This is EPSS, which the app already uses with `--online`: it is a machine-learning
+   model run by FIRST.org that estimates how likely each CVE is to be exploited. Using a model trained on real
+   global attack data is better than training a weak one locally.
+2. **Learning the score weights.** If a company records which projects actually had incidents, a logistic
+   regression could tune the weights 1/3/7/15. The formula stays explainable, and only the numbers are learned.
+3. **Reading free text.** A language model could summarise long CVE descriptions or suggest a fix when no fixed
+   version exists.
+
+## 11. Glossary
+
+| Term | Meaning |
+|---|---|
+| CVE | public ID for one vulnerability, e.g. CVE-2021-44228 (Log4Shell) |
+| CVSS | severity score of a CVE, 0–10 |
+| Transitive dependency | a dependency of a dependency |
+| Blast radius | how many projects break if this one breaks |
+| SCC | strongly connected component: a group of nodes that can all reach each other (a tangle of loops) |
+| Fan-in / fan-out | how many use me / how many I use |
+| Instability (Martin) | fan-out / (fan-in + fan-out): 0 = stable foundation, 1 = easy to change |
+| SNAPSHOT | an unfinished Maven version that can change at any time |
+| Reactor | a multi-module Maven build: modules built together in one run |
+| BOM | "bill of materials" pom: just a list of recommended versions |
+| Staleness | how far behind the newest release a library is |
+| DSM | dependency structure matrix: a grid of who-uses-whom, where loops appear as blocks |
+| EDT | Swing's event dispatch thread, the only thread allowed to touch the GUI |

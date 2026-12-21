@@ -23,6 +23,14 @@ public final class ChainRepository implements PomRepository {
         return null;
     }
 
+    /** The union of what every repository knows (a local mirror may know fewer versions than Central). */
+    @Override
+    public List<String> availableVersions(String groupId, String artifactId) {
+        java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+        for (PomRepository r : repositories) all.addAll(r.availableVersions(groupId, artifactId));
+        return new ArrayList<>(all);
+    }
+
     public List<PomRepository> getRepositories() {
         return repositories;
     }

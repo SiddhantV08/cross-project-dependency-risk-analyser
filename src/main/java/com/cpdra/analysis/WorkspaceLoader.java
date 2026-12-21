@@ -71,7 +71,8 @@ public class WorkspaceLoader {
         PomRepository repository = buildRepository(remotes);
 
         progress.accept("Reading build files in " + folder + " ...");
-        ProjectLoader loader = new ProjectLoader(config.getMaxScanDepth(), repository);
+        ProjectLoader loader = new ProjectLoader(config.getMaxScanDepth(), repository)
+                .scanSourceFolders(config.isScanSourceFolders());
         LoadResult loaded = loader.load(folder);
         warnings.addAll(loaded.getWarnings());
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Trimmed for the offline demo: NOT necessarily the real current versions. -->
+<metadata>
+  <groupId>org.acme.legacy</groupId>
+  <artifactId>legacy-utils</artifactId>
+  <versioning>
+    <latest>2.0</latest>
+    <release>2.0</release>
+    <versions>
+      <version>2.0</version>
+    </versions>
+  </versioning>
+</metadata>

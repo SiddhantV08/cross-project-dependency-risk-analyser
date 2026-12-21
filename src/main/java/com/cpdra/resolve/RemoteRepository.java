@@ -72,6 +72,43 @@ public final class RemoteRepository implements PomRepository {
         }
     }
 
+    /** maven-metadata.xml older than this is downloaded again (new releases appear all the time). */
+    static final java.time.Duration METADATA_TTL = java.time.Duration.ofHours(24);
+    private final Map<String, List<String>> metadata = new ConcurrentHashMap<>();
+
+    @Override
+    public List<String> availableVersions(String groupId, String artifactId) {
+        if (groupId == null || artifactId == null || !LocalRepository.safe(groupId) || !LocalRepository.safe(artifactId)) {
+            return List.of();
+        }
+        return metadata.computeIfAbsent(MavenMetadata.layoutPath(groupId, artifactId), this::loadMetadata);
+    }
+
+    private List<String> loadMetadata(String rel) {
+        Path cached = cacheDir == null ? null : cacheDir.resolve(rel);
+        try {
+            if (cached != null && Files.isRegularFile(cached) && Files.getLastModifiedTime(cached).toInstant()
+                    .isAfter(java.time.Instant.now().minus(METADATA_TTL))) {
+                return MavenMetadata.versions(Files.readAllBytes(cached));
+            }
+            if (unreachable) return cached != null && Files.isRegularFile(cached)
+                    ? MavenMetadata.versions(Files.readAllBytes(cached)) : List.of(); // stale is better than nothing
+            byte[] body = http.get(baseUrl + rel);
+            if (body == null) return List.of();
+            if (cached != null) {
+                Files.createDirectories(cached.getParent());
+                Path tmp = Files.createTempFile(cached.getParent(), "md", ".tmp");
+                Files.write(tmp, body);
+                Files.move(tmp, cached, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            }
+            return MavenMetadata.versions(body);
+        } catch (IOException e) {
+            unreachable = true;
+            problems.add("Could not download from " + baseUrl + " (" + e.getMessage() + "); continuing offline");
+            return List.of();
+        }
+    }
+
     /** Network problems seen so far (shown as warnings). */
     public List<String> getProblems() {
         return Collections.unmodifiableList(problems);

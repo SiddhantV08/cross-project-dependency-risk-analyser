@@ -161,9 +161,12 @@ class RiskRulesTest {
         Project p = new Project.Builder("t", "a").parent("org.springframework.boot:spring-boot-starter-parent", "3.2.0", false)
                 .addDependency(new Dependency(new Library("org.x", "lib"), null, null, Scope.COMPILE, false, Set.of(),
                         VersionSource.MISSING, null, null)).build();
-        RiskFinding f = new MissingVersionRule().check(graph(p)).get(0);
+        List<RiskFinding> all = new MissingVersionRule().check(graph(p));
+        assertEquals(1, all.size(), "one summary finding per project, not one per dependency");
+        RiskFinding f = all.get(0);
         assertEquals(Severity.LOW, f.getSeverity());
         assertTrue(f.getProblem().contains("unverifiable"));
+        assertTrue(f.getProblem().contains("spring-boot-starter-parent:3.2.0"), f.getProblem());
     }
 
     @Test

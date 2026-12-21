@@ -55,8 +55,17 @@ public final class CliRunner {
             out.println(CliOptions.USAGE);
             return OK;
         }
-        if (!Files.isDirectory(o.folder)) {
-            err.println("Error: not a folder: " + o.folder);
+        Path extracted = null;
+        if (com.cpdra.util.ZipInput.isZip(o.folder)) {
+            try {
+                extracted = com.cpdra.util.ZipInput.extract(o.folder);   // only build files are unpacked
+            } catch (IOException e) {
+                err.println("Error: could not read " + o.folder + ": " + e.getMessage());
+                return ERROR;
+            }
+            o.folder = extracted;
+        } else if (!Files.isDirectory(o.folder)) {
+            err.println("Error: not a folder or .zip file: " + o.folder);
             return ERROR;
         }
         try {
@@ -64,6 +73,8 @@ public final class CliRunner {
         } catch (IOException e) {
             err.println("Error: " + e.getMessage());
             return ERROR;
+        } finally {
+            com.cpdra.util.ZipInput.deleteQuietly(extracted);
         }
     }
 
@@ -74,6 +85,7 @@ public final class CliRunner {
         for (Path r : o.repos) b.addRepository(r);
         if (o.treeFile != null) b.dependencyTreeFile(o.treeFile);
         if (o.maxDepth != null) b.maxScanDepth(o.maxDepth);
+        if (o.scanSrc) b.scanSourceFolders(true);
         if (o.testScope != null) b.testScopePolicy(o.testScope);
         if (o.trials != null) b.monteCarloTrials(o.trials);
         if (o.seed != null) b.seed(o.seed);
@@ -156,6 +168,13 @@ public final class CliRunner {
         for (Map<String, Object> l : lic) {
             out.println("  [license] " + l.get("project") + " ships " + l.get("library") + " (" + l.get("license") + ") via "
                     + String.join(" -> ", (List<String>) l.get("path")));
+        }
+        List<Map<String, Object>> st = (List<Map<String, Object>>) in.get("staleness");
+        if (st.isEmpty()) out.println("  staleness: nothing behind, or no version lists available (use --online or a local repository)");
+        for (Map<String, Object> x : st) {
+            out.println("  [outdated] " + x.get("project") + " uses " + x.get("library") + " " + x.get("current")
+                    + ", newest is " + x.get("latest") + " (" + x.get("kind") + " update; "
+                    + x.get("majorsBehind") + " major version(s), " + x.get("newerReleases") + " newer release(s))");
         }
         List<Map<String, Object>> cc = (List<Map<String, Object>>) in.get("changeCoupling");
         if (cc.isEmpty()) out.println("  hidden change coupling: none (or the folder is not a git repository)");

@@ -6,6 +6,7 @@ import com.cpdra.parser.PomParser;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -42,6 +43,29 @@ public final class LocalRepository implements PomRepository {
                 return Optional.empty();
             }
         }).orElse(null);
+    }
+
+    /**
+     * Versions from maven-metadata*.xml files in the library's folder (Maven keeps e.g. maven-metadata-central.xml
+     * there). The version sub-folders are NOT used: they only show what happens to be downloaded.
+     */
+    @Override
+    public List<String> availableVersions(String groupId, String artifactId) {
+        if (groupId == null || artifactId == null || !safe(groupId) || !safe(artifactId)) return List.of();
+        Path dir = root.resolve(groupId.replace('.', '/')).resolve(artifactId);
+        if (!Files.isDirectory(dir)) return List.of();
+        java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+        try (java.util.stream.Stream<Path> files = Files.list(dir)) {
+            for (Path f : (Iterable<Path>) files::iterator) {
+                String name = f.getFileName().toString();
+                if (name.startsWith("maven-metadata") && name.endsWith(".xml") && !name.contains("local")) {
+                    all.addAll(MavenMetadata.versions(Files.readAllBytes(f)));
+                }
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            return List.of();
+        }
+        return new java.util.ArrayList<>(all);
     }
 
     /** Coordinates must not contain path separators or "..", or a pom could point us anywhere on disk. */

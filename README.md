@@ -27,7 +27,7 @@ mvn test                                                  # tests (JUnit 5)
 ### Command line
 
 ```
-java -cp build/classes com.cpdra.Main --cli <folder> [options]
+java -cp build/classes com.cpdra.Main --cli <folder or .zip> [options]
 
   --out <file>             report; format from the extension: .html .csv .json .sarif .cdx.json
   --html/--csv/--json/--sarif/--sbom <file>
@@ -42,11 +42,12 @@ java -cp build/classes com.cpdra.Main --cli <folder> [options]
   --no-transitive          direct dependencies only
   --tree-file <file>       use `mvn dependency:tree` output instead of resolving
   --max-depth <n>          folder scan depth (default 12, with a warning when it cuts)
+  --scan-src               also read build files inside module src/ folders (normally test fixtures)
   --test-scope include|downweight|exclude
   --trials <n> --seed <n>  Monte Carlo blast radius (default 10000 trials, seed 42; 0 = off)
   --fix-plan               print the ranked fix plan (also added to --json / --out .html)
   --patches <dir>          write unified-diff .patch files for the whole plan (your poms are never changed)
-  --insights               informational: copyleft licenses, hidden change coupling from git history
+  --insights               informational: outdated libraries, copyleft licenses, git change coupling
   --help
 ```
 
@@ -152,8 +153,24 @@ and SVG give it:
 Deep links like `report.html#graphs` open a tab directly. A `<noscript>` summary keeps it readable without
 JavaScript.
 
-### Insights (stretch, informational, not scored)
-`--insights` lists production dependencies whose pom declares a **GPL/AGPL** license (LGPL and "exception"
+### Any project, folder or .zip
+Nothing is tuned to the samples: the rules read standard Maven/Gradle/npm files, so any project works. A `.zip`
+can be given instead of a folder (CLI, or "Open folder or zip..." in the window). Only build files are unpacked,
+into a temp folder that is removed afterwards. Unsafe paths ("zip slip") and oversized archives are refused.
+Build files inside a module's `src/` folder are test fixtures, not projects, and are skipped (`--scan-src` to
+include them). When a parent or BOM such as `spring-boot-starter-parent` cannot be read offline, the analyser
+reports one LOW "could not be checked" finding per project instead of accusing every dependency;
+`--online` or a filled `~/.m2` removes the uncertainty. Real repositories used as a check (not in the tests):
+spring-petclinic-microservices (9 projects) and Apache Maven (97 modules after skipping 1,500 fixture poms,
+2.5 s). See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for a from-scratch explanation.
+
+### Insights (informational, not scored)
+`--insights` (and the **Insights** tab) shows **outdated libraries**: the newest stable release is read from
+`maven-metadata.xml` (the local repository, the mock repository, or Maven Central with `--online`, refreshed
+after 24 h). Pre-releases and SNAPSHOTs are never suggested, the `-jre`/`-android` flavour is kept, and old
+date-style versions such as commons-collections `20040616` are not counted as newer than `3.2.2`. Each entry
+shows major/minor/patch, how many major versions behind, and how many newer releases exist. Without version
+lists nothing is reported (never guessed). It also lists production dependencies whose pom declares a **GPL/AGPL** license (LGPL and "exception"
 licenses are fine). If the folder is a **git repository**, it also lists pairs of projects that change together in
 at least 3 commits and in at least 50% of the changes of either, without declaring a dependency (hidden coupling).
 Commits touching more than 8 projects are ignored as bulk changes.
@@ -244,7 +261,7 @@ com.cpdra
 
 ## Tests
 
-162 JUnit 5 tests:
+174 JUnit 5 tests:
 - the 21 original test ideas, with expectations adapted where bugs were fixed;
 - a regression test per version-1 bug;
 - golden tests for the samples;
@@ -256,7 +273,8 @@ com.cpdra
 - the simulator (undo/redo, parent-property bumps, no downgrades), the fix plan, and patches applied to a temp
   copy (the score must drop exactly as simulated; the samples must stay byte-for-byte unchanged);
 - layout-preserving pom edits, a diff/apply round trip, DSM, HTML self-containment and escaping, and insights
-  (including a throw-away git repository).
+  (including a throw-away git repository), staleness from recorded metadata;
+- real-world layouts: reactor SNAPSHOTs, fixture poms in `src/`, unreadable parents, zip upload and zip slip.
 
 Run with `mvn test`, or without Maven:
 
@@ -290,4 +308,5 @@ java -jar plantuml.jar -tpng -o .. docs/diagrams/src/*.puml
 | Matrix (DSM) | dependency structure matrix; click a cell for details |
 | Blast radius simulation | Monte Carlo histogram and most critical projects |
 | What-if & fix plan | virtual edits with undo/redo, the ranked fix plan, "Save patches..." |
+| Insights | outdated libraries, GPL/AGPL licenses, hidden git change coupling (informational) |
 | Warnings | skipped files, unresolved libraries, network fallbacks |
