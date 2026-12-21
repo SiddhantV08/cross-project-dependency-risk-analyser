@@ -114,12 +114,15 @@ public class RiskAnalyzer {
         DependencyGraph graph = new DependencyGraph(workspace.getProjects(), config.isIncludeNonProductionEdges(),
                 config.getCycleCap());
         AnalysisContext context = new AnalysisContext(graph, config, workspace.getResolutions(),
-                workspace.getVulnerabilities() == null ? VulnerabilityDatabase.getInstance() : workspace.getVulnerabilities());
+                workspace.getVulnerabilities() == null ? VulnerabilityDatabase.getInstance() : workspace.getVulnerabilities(),
+                workspace.getRepository());
         List<String> warnings = new ArrayList<>(workspace.getWarnings());
 
         // 1. Run every rule (polymorphism: each rule's own check() runs). One broken rule must not kill the run.
         List<RiskFinding> allFindings = new ArrayList<>();
-        for (RiskRule rule : rules) {
+        List<RiskRule> toRun = new ArrayList<>(rules);
+        if (config.getPolicy().hasRules()) toRun.add(new com.cpdra.policy.PolicyRule(config.getPolicy()));
+        for (RiskRule rule : toRun) {
             try {
                 allFindings.addAll(rule.check(context));
             } catch (RuntimeException e) {
@@ -145,7 +148,8 @@ public class RiskAnalyzer {
         }
 
         RiskReport report = new RiskReport(workspace, graph, config, filtered.active(), filtered.suppressed(), scores,
-                warnings, overall, mc, context.getVulnerabilities().describe());
+                warnings, overall, mc, context.getVulnerabilities().describe())
+                .withPolicyGates(com.cpdra.policy.PolicyGates.evaluate(config.getPolicy(), overall, scores, filtered.active()));
         for (AnalysisListener l : listeners) l.onAnalysisFinished(report);
         return report;
     }

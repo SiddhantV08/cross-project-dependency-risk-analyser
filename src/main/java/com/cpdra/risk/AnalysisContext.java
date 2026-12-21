@@ -22,9 +22,17 @@ public final class AnalysisContext {
     private final AnalysisConfig config;
     private final Map<String, DependencyResolution> resolutions;
     private final VulnerabilitySource vulnerabilities;
+    private final com.cpdra.resolve.PomRepository repository;
 
     public AnalysisContext(DependencyGraph graph, AnalysisConfig config,
                            Map<String, DependencyResolution> resolutions, VulnerabilitySource vulnerabilities) {
+        this(graph, config, resolutions, vulnerabilities, null);
+    }
+
+    /** With the repository that library poms and version lists come from (licenses, staleness). */
+    public AnalysisContext(DependencyGraph graph, AnalysisConfig config, Map<String, DependencyResolution> resolutions,
+                           VulnerabilitySource vulnerabilities, com.cpdra.resolve.PomRepository repository) {
+        this.repository = repository == null ? com.cpdra.resolve.PomRepository.NONE : repository;
         this.graph = graph;
         this.config = config == null ? AnalysisConfig.defaults() : config;
         this.vulnerabilities = vulnerabilities == null ? VulnerabilityDatabase.getInstance() : vulnerabilities;
@@ -61,6 +69,10 @@ public final class AnalysisContext {
 
     public Map<String, DependencyResolution> getResolutions() {
         return resolutions;
+    }
+
+    public com.cpdra.resolve.PomRepository getRepository() {
+        return repository;
     }
 
     public VulnerabilitySource getVulnerabilities() {

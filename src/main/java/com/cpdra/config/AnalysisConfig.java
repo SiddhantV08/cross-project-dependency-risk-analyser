@@ -44,6 +44,7 @@ public final class AnalysisConfig {
     private final boolean online;
     private final Path cacheDir;
     private final Path dependencyTreeFile;
+    private final com.cpdra.policy.Policy policy;
     private final Path suppressionFile;            // null = <folder>/.cpdra-ignore
     // --- monte carlo
     private final int monteCarloTrials;
@@ -74,6 +75,7 @@ public final class AnalysisConfig {
         this.online = b.online;
         this.cacheDir = b.cacheDir;
         this.dependencyTreeFile = b.dependencyTreeFile;
+        this.policy = b.policy;
         this.suppressionFile = b.suppressionFile;
         this.monteCarloTrials = b.monteCarloTrials;
         this.seed = b.seed;
@@ -115,6 +117,7 @@ public final class AnalysisConfig {
         b.online = online;
         b.cacheDir = cacheDir;
         b.dependencyTreeFile = dependencyTreeFile;
+        b.policy = policy;
         b.suppressionFile = suppressionFile;
         b.monteCarloTrials = monteCarloTrials;
         b.seed = seed;
@@ -148,6 +151,9 @@ public final class AnalysisConfig {
     public Path getCacheDir() { return cacheDir; }
     public Path getDependencyTreeFile() { return dependencyTreeFile; }
     public Path getSuppressionFile() { return suppressionFile; }
+
+    /** The team policy (rules + gates); never null. */
+    public com.cpdra.policy.Policy getPolicy() { return policy; }
     public int getMonteCarloTrials() { return monteCarloTrials; }
     public long getSeed() { return seed; }
     public double getMaxFailureProbability() { return maxFailureProbability; }
@@ -177,6 +183,7 @@ public final class AnalysisConfig {
         private boolean online = false;
         private Path cacheDir = Paths.get(System.getProperty("user.home", "."), ".cpdra", "cache");
         private Path dependencyTreeFile;
+        private com.cpdra.policy.Policy policy = com.cpdra.policy.Policy.NONE;
         private Path suppressionFile;
         private int monteCarloTrials = 10_000;
         private long seed = 42L;
@@ -309,6 +316,11 @@ public final class AnalysisConfig {
 
         public Builder dependencyTreeFile(Path p) {
             this.dependencyTreeFile = p;
+            return this;
+        }
+
+        public Builder policy(com.cpdra.policy.Policy p) {
+            this.policy = p == null ? com.cpdra.policy.Policy.NONE : p;
             return this;
         }
 

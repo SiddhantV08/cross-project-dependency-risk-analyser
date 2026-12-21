@@ -4,6 +4,7 @@ import com.cpdra.model.Dependency;
 import com.cpdra.model.Project;
 import com.cpdra.parser.PomModel;
 import com.cpdra.resolve.DependencyResolution;
+import com.cpdra.resolve.PomRepository;
 import com.cpdra.resolve.ResolvedDependency;
 
 import java.io.BufferedReader;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /**
  * Extra, informational checks (--insights). They are reported but do NOT change any score: they are
@@ -59,17 +61,29 @@ public final class Insights {
 
     public static List<Map<String, Object>> copyleftLicenses(RiskReport report) {
         Workspace ws = report.getWorkspace();
+        return licenses(ws.getProjects(), ws.getResolutions(), ws.getRepository(), report.getGraph()::isInternal,
+                Insights::isCopyleft);
+    }
+
+    /**
+     * Production dependencies (direct or transitive) whose pom declares a license matching {@code match}.
+     * Also used by the policy file's "bannedLicenses" rule.
+     */
+    public static List<Map<String, Object>> licenses(java.util.Collection<Project> projects,
+                                                     Map<String, DependencyResolution> resolutions,
+                                                     PomRepository repository, Predicate<String> isInternal,
+                                                     Predicate<String> match) {
         List<Map<String, Object>> out = new ArrayList<>();
         Map<String, List<String>> cache = new HashMap<>();
-        for (Project p : ws.getProjects()) {
-            DependencyResolution r = ws.getResolutions().get(p.getKey());
+        for (Project p : projects) {
+            DependencyResolution r = resolutions.get(p.getKey());
             if (r == null) continue;
             for (ResolvedDependency d : r.getDependencies()) {
-                if (d.isNonProduction() || d.version() == null || report.getGraph().isInternal(d.key())) continue;
+                if (d.isNonProduction() || d.version() == null || isInternal.test(d.key())) continue;
                 String coord = d.key() + ":" + d.version().getText();
-                List<String> licenses = cache.computeIfAbsent(coord, c -> licensesOf(ws, d));
+                List<String> licenses = cache.computeIfAbsent(coord, c -> licensesOf(repository, d));
                 for (String license : licenses) {
-                    if (!isCopyleft(license)) continue;
+                    if (!match.test(license)) continue;
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("project", p.getKey());
                     m.put("library", coord);
@@ -82,10 +96,10 @@ public final class Insights {
         return out;
     }
 
-    private static List<String> licensesOf(Workspace ws, ResolvedDependency d) {
+    private static List<String> licensesOf(PomRepository repository, ResolvedDependency d) {
         int c = d.key().indexOf(':');
         try {
-            PomModel m = ws.getRepository().find(d.key().substring(0, c), d.key().substring(c + 1), d.version().getText());
+            PomModel m = repository.find(d.key().substring(0, c), d.key().substring(c + 1), d.version().getText());
             return m == null ? List.of() : m.getLicenses();
         } catch (RuntimeException e) {
             return List.of();
@@ -107,13 +121,19 @@ public final class Insights {
      */
     public static List<Map<String, Object>> staleness(RiskReport report) {
         Workspace ws = report.getWorkspace();
+        return staleness(ws.getProjects(), ws.getRepository(), report.getGraph()::isInternal);
+    }
+
+    /** Same, from parts (used by the policy file's "maxMajorsBehind" rule while rules run). */
+    public static List<Map<String, Object>> staleness(java.util.Collection<Project> projects, PomRepository repository,
+                                                      Predicate<String> isInternal) {
         List<Map<String, Object>> out = new ArrayList<>();
         Map<String, List<com.cpdra.model.Version>> known = new HashMap<>();
-        for (Project p : ws.getProjects()) {
+        for (Project p : projects) {
             if (!"maven".equals(p.getEcosystem())) continue;   // maven-metadata.xml only describes Maven libraries
             for (Dependency d : p.getDependencies()) {
-                if (d.getVersion() == null || report.getGraph().isInternal(d.getKey())) continue;
-                List<com.cpdra.model.Version> versions = known.computeIfAbsent(d.getKey(), k -> stableVersions(ws, k));
+                if (d.getVersion() == null || isInternal.test(d.getKey())) continue;
+                List<com.cpdra.model.Version> versions = known.computeIfAbsent(d.getKey(), k -> stableVersions(repository, k));
                 com.cpdra.model.Version latest = newestLike(d.getVersion(), versions);
                 if (latest == null || !latest.isNewerThan(d.getVersion())) continue;
                 int newer = 0;
@@ -139,12 +159,12 @@ public final class Insights {
         return out;
     }
 
-    private static List<com.cpdra.model.Version> stableVersions(Workspace ws, String key) {
+    private static List<com.cpdra.model.Version> stableVersions(PomRepository repository, String key) {
         int c = key.indexOf(':');
         List<com.cpdra.model.Version> out = new ArrayList<>();
         List<String> texts;
         try {
-            texts = ws.getRepository().availableVersions(key.substring(0, c), key.substring(c + 1));
+            texts = repository.availableVersions(key.substring(0, c), key.substring(c + 1));
         } catch (RuntimeException e) {
             return out;
         }

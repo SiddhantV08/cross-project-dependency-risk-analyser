@@ -37,6 +37,8 @@ public final class CliRunner {
     private final PrintStream out;
     private final PrintStream err;
 
+    private final List<String> policyWarnings = new ArrayList<>();
+
     public CliRunner(PrintStream out, PrintStream err) {
         this.out = out;
         this.err = err;
@@ -80,6 +82,10 @@ public final class CliRunner {
 
     /** Builds the immutable config from the options. */
     static AnalysisConfig configFrom(CliOptions o) {
+        return configFrom(o, new ArrayList<>());
+    }
+
+    static AnalysisConfig configFrom(CliOptions o, List<String> policyWarnings) {
         AnalysisConfig.Builder b = AnalysisConfig.builder().online(o.online).transitive(!o.noTransitive);
         if (!o.noM2) b.addRepository(AppSettings.userMavenRepository());
         for (Path r : o.repos) b.addRepository(r);
@@ -90,11 +96,14 @@ public final class CliRunner {
         if (o.trials != null) b.monteCarloTrials(o.trials);
         if (o.seed != null) b.seed(o.seed);
         if (o.ignoreFile != null) b.suppressionFile(o.ignoreFile);
+        Path policyFile = o.policyFile != null ? o.policyFile : o.folder.resolve(com.cpdra.policy.Policy.DEFAULT_NAME);
+        if (o.policyFile != null && !Files.isRegularFile(policyFile)) policyWarnings.add("Policy file " + policyFile + " does not exist; no policy applied");
+        b.policy(com.cpdra.policy.Policy.load(policyFile, policyWarnings));
         return b.build();
     }
 
     private int analyse(CliOptions o) throws IOException {
-        AnalysisConfig config = configFrom(o);
+        AnalysisConfig config = configFrom(o, policyWarnings);
         RiskAnalyzer analyzer = RiskAnalyzer.withDefaultRules(config);
         Workspace workspace = analyzer.loadWorkspace(o.folder);
         RiskReport report = analyzer.analyze(workspace);
@@ -118,6 +127,18 @@ public final class CliRunner {
         }
 
         int code = OK;
+        for (String w : policyWarnings) err.println("WARNING " + w);
+        if (!report.getPolicyGates().isEmpty()) {
+            out.println("Policy gates:");
+            for (Map<String, Object> g : report.getPolicyGates()) {
+                out.println("  [" + (Boolean.TRUE.equals(g.get("passed")) ? "PASS" : "FAIL") + "] " + g.get("gate")
+                        + " - " + g.get("detail"));
+            }
+            if (com.cpdra.policy.PolicyGates.anyFailed(report.getPolicyGates())) {
+                out.println("FAIL: policy gate(s) failed");
+                code = FINDINGS;
+            }
+        }
         if (o.failOnNew) {
             Severity level = o.failOn == null ? Severity.LOW : o.failOn;
             if (report.getBaseline().hasNewAtLeast(level)) {

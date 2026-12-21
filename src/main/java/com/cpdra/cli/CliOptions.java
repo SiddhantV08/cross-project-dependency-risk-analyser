@@ -35,6 +35,7 @@ public final class CliOptions {
             "  --baseline <old.json>     compare with an earlier --json report (new / resolved / unchanged)",
             "  --fail-on-new             with --baseline: exit 1 only for NEW findings (at --fail-on level, default LOW)",
             "  --ignore-file <file>      suppression file (default: <folder>/.cpdra-ignore)",
+            "  --policy <file>           policy rules + gates (default: <folder>/.cpdra-policy.json); a failed gate exits 1",
             "Resolution:",
             "  --online                  use Maven Central, OSV.dev, CISA KEV and EPSS (cached in ~/.cpdra/cache)",
             "  --repo <dir>              extra local Maven repository (repeatable), e.g. samples/mock-repo",
@@ -64,6 +65,7 @@ public final class CliOptions {
     Path baseline;
     boolean failOnNew;
     Path ignoreFile;
+    Path policyFile;
     boolean online;
     final List<Path> repos = new ArrayList<>();
     boolean noM2;
@@ -105,6 +107,7 @@ public final class CliOptions {
                 case "--baseline": o.baseline = path(args, ++i, a); break;
                 case "--fail-on-new": o.failOnNew = true; break;
                 case "--ignore-file": o.ignoreFile = path(args, ++i, a); break;
+                case "--policy": o.policyFile = path(args, ++i, a); break;
                 case "--online": o.online = true; break;
                 case "--repo": o.repos.add(path(args, ++i, a)); break;
                 case "--no-m2": o.noM2 = true; break;

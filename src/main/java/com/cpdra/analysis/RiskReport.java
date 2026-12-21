@@ -30,6 +30,7 @@ public final class RiskReport {
     private final BaselineComparison baseline;   // null unless --baseline was given
     private final List<Map<String, Object>> fixPlan; // empty unless a fix plan was computed (plain maps: no sim dependency)
     private final Map<String, Object> insights;      // null unless --insights (see Insights)
+    private List<Map<String, Object>> policyGates = List.of(); // set once, right after construction
 
     public RiskReport(Workspace workspace, DependencyGraph graph, AnalysisConfig config, List<RiskFinding> findings,
                       List<SuppressionFile.Suppressed> suppressed, List<ProjectScore> scores, List<String> warnings,
@@ -75,7 +76,18 @@ public final class RiskReport {
         this.baseline = baseline;
         this.fixPlan = List.copyOf(fixPlan);
         this.insights = insights;
+        this.policyGates = r.policyGates;
     }
+
+    /** Attaches the policy gate results (called once by the analyzer before the report is published). */
+    public RiskReport withPolicyGates(List<Map<String, Object>> gates) {
+        RiskReport copy = new RiskReport(this, baseline, fixPlan, insights);
+        copy.policyGates = List.copyOf(gates);
+        return copy;
+    }
+
+    /** Policy gates (name, passed, detail); empty without a policy file. */
+    public List<Map<String, Object>> getPolicyGates() { return policyGates; }
 
     /** The same report with a comparison against an earlier run attached (reports are immutable). */
     public RiskReport withBaseline(BaselineComparison comparison) {
