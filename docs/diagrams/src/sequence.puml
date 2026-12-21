@@ -1,0 +1,41 @@
+@startuml sequence
+title Sequence - "Analyse folder" from the GUI
+actor User
+participant MainWindow
+participant "SwingWorker" as W
+participant RiskAnalyzer
+participant WorkspaceLoader
+participant ProjectLoader
+participant TransitiveResolver
+participant "VulnerabilitySource" as V
+participant "RiskRule (x6)" as R
+participant ScoringModel
+participant "SwingAnalysisListener" as L
+User -> MainWindow : Load sample / Open folder
+MainWindow -> RiskAnalyzer ** : new(AppSettings.toAnalysisConfig())
+MainWindow -> RiskAnalyzer : addListener(SwingAnalysisListener(MainWindow))
+MainWindow -> W : execute()
+activate W
+W -> RiskAnalyzer : analyzeFolder(folder)
+RiskAnalyzer -> WorkspaceLoader : load(folder)
+WorkspaceLoader -> ProjectLoader : load(folder)
+ProjectLoader --> WorkspaceLoader : projects + warnings (broken poms skipped)
+loop every project
+  WorkspaceLoader -> TransitiveResolver : resolve(project)
+end
+opt online mode (--online)
+  WorkspaceLoader -> V : OSV.dev batch, KEV, EPSS (falls back offline)
+end
+WorkspaceLoader --> RiskAnalyzer : Workspace (immutable)
+RiskAnalyzer -> L : onAnalysisStarted()
+L -> MainWindow : invokeLater
+loop every rule (Strategy)
+  RiskAnalyzer -> R : check(context)\n(Template Method: findRisks)
+  R --> RiskAnalyzer : findings
+end
+RiskAnalyzer -> ScoringModel : score(graph, findings)
+RiskAnalyzer -> RiskAnalyzer : Monte Carlo (seeded)
+RiskAnalyzer -> L : onAnalysisFinished(report)
+L -> MainWindow : invokeLater -> tables, graph, DSM,\nchart, what-if tab
+deactivate W
+@enduml

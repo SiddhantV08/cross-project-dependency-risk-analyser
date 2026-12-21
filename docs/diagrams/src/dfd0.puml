@@ -1,0 +1,19 @@
+@startuml dfd0
+title DFD level 0 - context
+skinparam roundCorner 20
+actor User
+actor "CI pipeline" as CI
+rectangle "0\nCross-Project Dependency\nRisk Analyser" as P0
+database "Project folder\n(pom.xml ...)" as F
+database "Local Maven repos\n(~/.m2, mock-repo)" as M2
+cloud "OSV.dev, CISA KEV, EPSS,\nMaven Central (opt-in)" as NET
+database "Output folder" as OUT
+User --> P0 : folder, options, what-if edits
+P0 --> User : scores, findings, graph, DSM,\nfix plan, simulations
+CI --> P0 : --cli options, baseline, .cpdra-ignore
+P0 --> CI : exit code, SARIF, JSON
+F --> P0 : build files
+M2 --> P0 : library poms
+NET --> P0 : advisories, poms
+P0 --> OUT : reports, PNGs, .patch files
+@enduml

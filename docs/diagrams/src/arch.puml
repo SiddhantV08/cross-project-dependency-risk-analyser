@@ -1,0 +1,45 @@
+@startuml arch
+title Architecture - layers (dependencies point downwards)
+skinparam componentStyle rectangle
+package "Presentation" {
+  [ui (Swing: MainWindow, GraphPanel,\nDsmPanel, WhatIfPanel...)] as UI
+  [cli (CliRunner, CliOptions)] as CLI
+  [export (HTML, CSV, JSON, SARIF,\nCycloneDX, PNG)] as EXP
+}
+package "Application" {
+  [analysis (RiskAnalyzer, WorkspaceLoader,\nScoringModel, MonteCarlo, Baseline)] as AN
+  [sim (what-if commands, simulator,\nfix plan, patches)] as SIM
+  [config (AnalysisConfig, AppSettings,\nSuppressionFile)] as CFG
+}
+package "Domain" {
+  [risk + risk.rules] as RISK
+  [graph (Tarjan, Johnson, FAS, metrics)] as GR
+  [vuln (built-in DB, OSV, KEV/EPSS)] as VU
+  [model] as MO
+}
+package "Infrastructure" {
+  [parser (pom, package.json, gradle)] as PA
+  [resolve (repositories, transitive)] as RE
+  [util (Json, Xml, UnifiedDiff, HttpTransport)] as UT
+}
+cloud "Internet (opt-in)" as NET
+UI --> AN
+UI --> SIM
+CLI --> AN
+CLI --> SIM
+CLI --> EXP
+UI --> EXP
+SIM --> AN
+AN --> RISK
+AN --> GR
+AN --> VU
+AN --> PA
+AN --> RE
+AN --> CFG
+RISK --> MO
+GR --> MO
+PA --> MO
+RE --> UT
+VU --> UT
+UT ..> NET : --online only
+@enduml

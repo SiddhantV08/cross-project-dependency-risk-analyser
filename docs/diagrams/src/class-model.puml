@@ -1,0 +1,118 @@
+@startuml class-model
+title Class diagram - model, parsing and graph
+skinparam classAttributeIconSize 0
+package model {
+  class Project <<immutable>>  {
+  key
+  name
+  version
+  parentKey
+}
+  class Dependency <<immutable>>  {
+  scope
+  optional
+  exclusions
+  versionSource
+  versionPom
+  versionProperty
+  +withVersion()
+}
+  class Library  {
+  groupId
+  artifactId
+}
+  class Version <<Comparable>>  {
+  +parse()
+  +isNewerThan()
+}
+  class VersionRange
+  enum Scope
+  enum VersionSource  {
+  DECLARED
+  PROPERTY
+  MANAGED
+  PARENT_MANAGED
+  BOM
+  MISSING
+}
+  Project "1" *-- "*" Dependency
+  Dependency --> Library
+  Dependency --> Version
+  Dependency --> VersionRange
+  Dependency --> Scope
+  Dependency --> VersionSource
+}
+package parser {
+  interface ProjectParser  {
+  +parse(file)
+}
+  class PomParser
+  class PackageJsonParser
+  class GradleParser
+  class ParserFactory <<Factory>>  {
+  +getParser(file)
+}
+  class PomModel <<immutable>>  {
+  raw pom + with*() copies
+}
+  class EffectiveModelBuilder  {
+  parent chain, properties,
+  dependencyManagement, BOM imports
+}
+  class ProjectLoader  {
+  +load(folder)
+  +buildProjects(models)
+}
+  ProjectParser <|.. PomParser
+  ProjectParser <|.. PackageJsonParser
+  ProjectParser <|.. GradleParser
+  ParserFactory ..> ProjectParser : creates
+  ProjectLoader --> ParserFactory
+  ProjectLoader --> EffectiveModelBuilder
+  EffectiveModelBuilder ..> PomModel
+  EffectiveModelBuilder ..> Project : builds
+}
+package resolve {
+  interface PomRepository
+  class LocalRepository
+  class RemoteRepository
+  class ChainRepository <<Composite>>
+  class TransitiveResolver  {
+  nearest wins, scopes,
+  exclusions, optional
+}
+  class DependencyTreeParser
+  class DependencyResolution
+  PomRepository <|.. LocalRepository
+  PomRepository <|.. RemoteRepository
+  PomRepository <|.. ChainRepository
+  ChainRepository o-- PomRepository
+  TransitiveResolver --> PomRepository
+  TransitiveResolver ..> DependencyResolution
+  DependencyTreeParser ..> DependencyResolution
+}
+package graph {
+  interface GraphView
+  class DependencyGraph  {
+  +getAllDependents() BFS
+  +getCyclicGroups()
+}
+  class StronglyConnectedComponents <<Tarjan, iterative>>
+  class CycleFinder <<Johnson, capped>>
+  class FeedbackArcSet <<greedy>>
+  class CyclicGroup
+  class ProjectMetrics  {
+  fanIn
+  fanOut
+  instability
+  depth
+}
+  GraphView <|.. DependencyGraph
+  DependencyGraph ..> StronglyConnectedComponents
+  DependencyGraph ..> CycleFinder
+  DependencyGraph ..> FeedbackArcSet
+  DependencyGraph *-- CyclicGroup
+  DependencyGraph ..> ProjectMetrics
+}
+DependencyGraph o-- Project
+@enduml

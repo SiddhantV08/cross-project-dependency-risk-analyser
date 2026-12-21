@@ -1,0 +1,38 @@
+@startuml usecase
+title Use cases - Cross-Project Dependency Risk Analyser v2
+left to right direction
+skinparam packageStyle rectangle
+actor Developer as dev
+actor "Architect / Lead" as arch
+actor "CI pipeline" as ci
+actor "OSV.dev / CISA KEV / EPSS\nMaven Central" as net <<external>>
+rectangle "CPDRA" {
+  usecase "Scan a folder of projects" as UC1
+  usecase "Resolve transitive dependencies" as UC2
+  usecase "Check vulnerabilities" as UC3
+  usecase "Score projects\n(own + inherited + criticality)" as UC4
+  usecase "Explore graph / DSM /\nblast radius" as UC5
+  usecase "What-if simulation\n(undo / redo)" as UC6
+  usecase "Get ranked fix plan" as UC7
+  usecase "Generate .patch files" as UC8
+  usecase "Export HTML / CSV / JSON /\nSARIF / SBOM / PNG" as UC9
+  usecase "Compare with baseline,\nfail build (exit code)" as UC10
+  usecase "Suppress accepted findings\n(.cpdra-ignore)" as UC11
+}
+dev --> UC1
+dev --> UC5
+dev --> UC8
+arch --> UC6
+arch --> UC7
+arch --> UC5
+ci --> UC10
+ci --> UC9
+UC1 ..> UC2 : <<include>>
+UC1 ..> UC3 : <<include>>
+UC1 ..> UC4 : <<include>>
+UC7 ..> UC6 : <<include>>
+UC8 ..> UC7 : <<include>>
+UC10 ..> UC11 : <<extend>>
+UC3 --> net : --online only
+UC2 --> net : --online only
+@enduml

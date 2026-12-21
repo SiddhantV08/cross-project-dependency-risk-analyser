@@ -46,6 +46,7 @@ public final class CliOptions {
             "Fixing:",
             "  --fix-plan                print the ranked fix plan",
             "  --patches <dir>           write unified-diff .patch files (your poms are never changed)",
+            "  --insights                informational: copyleft licenses, hidden change coupling from git history",
             "Monte Carlo:",
             "  --trials <n>  --seed <n>  blast-radius simulation (default 10000 trials, seed 42; 0 = off)",
             "Other:",
@@ -70,6 +71,7 @@ public final class CliOptions {
     Integer maxDepth;
     TestScopePolicy testScope;
     boolean fixPlan;
+    boolean insights;
     Path patchesDir;
     Integer trials;
     Long seed;
@@ -115,6 +117,7 @@ public final class CliOptions {
                     }
                     break;
                 case "--fix-plan": o.fixPlan = true; break;
+                case "--insights": o.insights = true; break;
                 case "--patches": o.patchesDir = path(args, ++i, a); break;
                 case "--trials": o.trials = number(args, ++i, a); break;
                 case "--seed": o.seed = (long) number(args, ++i, a); break;

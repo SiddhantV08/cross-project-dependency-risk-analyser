@@ -90,8 +90,11 @@ public final class CliRunner {
 
         if (o.fixPlan || o.patchesDir != null) report = report.withFixPlan(fixPlanMaps(report));
 
+        if (o.insights) report = report.withInsights(com.cpdra.analysis.Insights.compute(report, 2000));
+
         printSummary(report, o.quiet);
         if (o.fixPlan) printFixPlan(report);
+        if (o.insights) printInsights(report);
         if (o.patchesDir != null) writePatches(report, o.patchesDir);
 
         for (Path p : o.outputs) save(ReportExporter.forFile(p), report, p);
@@ -140,6 +143,26 @@ public final class CliRunner {
                     a.get("findingsResolved"),
                     ((Number) a.get("findingsIntroduced")).intValue() > 0 ? ", adds " + a.get("findingsIntroduced") : "");
             for (Object e : (List<?>) a.get("edits")) out.println("       - " + e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void printInsights(RiskReport report) {
+        Map<String, Object> in = report.getInsights();
+        out.println();
+        out.println("Insights (informational, not scored):");
+        List<Map<String, Object>> lic = (List<Map<String, Object>>) in.get("copyleftLicenses");
+        if (lic.isEmpty()) out.println("  copyleft licenses: none found in production dependencies with a known pom");
+        for (Map<String, Object> l : lic) {
+            out.println("  [license] " + l.get("project") + " ships " + l.get("library") + " (" + l.get("license") + ") via "
+                    + String.join(" -> ", (List<String>) l.get("path")));
+        }
+        List<Map<String, Object>> cc = (List<Map<String, Object>>) in.get("changeCoupling");
+        if (cc.isEmpty()) out.println("  hidden change coupling: none (or the folder is not a git repository)");
+        for (Map<String, Object> c : cc) {
+            out.println("  [coupling] " + String.join(" + ", (List<String>) c.get("projects")) + " changed together in "
+                    + c.get("changedTogether") + " commits (" + Math.round((Double) c.get("coupling") * 100)
+                    + "% of the time) but neither declares a dependency on the other");
         }
     }
 

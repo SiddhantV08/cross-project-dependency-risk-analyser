@@ -1,0 +1,38 @@
+@startuml dfd1
+title DFD level 1 - inside the analyser
+skinparam roundCorner 20
+database "Project folder" as F
+database "Repositories / cache" as R
+cloud "OSV / KEV / EPSS" as NET
+database "Built-in vuln DB (JSON)" as VDB
+database ".cpdra-ignore / baseline" as IGN
+database "Output folder" as OUT
+rectangle "1 Load & parse" as P1
+rectangle "2 Resolve dependencies" as P2
+rectangle "3 Look up vulnerabilities" as P3
+rectangle "4 Build graph\n(SCC, cycles, metrics)" as P4
+rectangle "5 Run rules &\nsuppress" as P5
+rectangle "6 Score &\nsimulate" as P6
+rectangle "7 Plan fixes &\nmake patches" as P7
+rectangle "8 Export" as P8
+F --> P1 : pom.xml, package.json, gradle
+P1 --> P2 : effective projects
+R --> P2 : library poms
+P2 --> P3 : resolved coordinates
+NET --> P3 : advisories (opt-in)
+VDB --> P3
+P1 --> P4 : projects
+P2 --> P5 : resolutions + paths
+P3 --> P5 : vulnerability entries
+P4 --> P5 : graph, loops
+IGN --> P5 : suppressions
+P5 --> P6 : findings
+P4 --> P6 : blast radius
+P6 --> P7 : report
+P7 --> P6 : what-if workspaces
+P6 --> P8 : report
+P7 --> P8 : fix plan
+P8 --> OUT : HTML, CSV, JSON, SARIF, SBOM, PNG
+P7 --> OUT : .patch files
+IGN --> P8 : baseline comparison
+@enduml

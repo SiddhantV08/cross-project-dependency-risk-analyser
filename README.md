@@ -8,7 +8,8 @@ the risk it **inherits** from the projects it depends on.
 Version 2 rebuilds the original course project (`../dependency-risk-analyser/`). It fixes its bugs and adds real
 analysis. Every behavioural difference is listed in [CHANGES.md](CHANGES.md).
 
-> This README is filled in phase by phase. Phase 1 (correctness and foundations) and Phase 2 (real analysis) are done.
+All three phases are done: correctness fixes (Phase 1), real analysis (Phase 2), and what-if simulation, fix
+planning, auto-fix patches, DSM, Monte Carlo charts and an interactive HTML report (Phase 3).
 
 ## Run
 
@@ -34,14 +35,18 @@ java -cp build/classes com.cpdra.Main --cli <folder> [options]
   --baseline <old.json>    compare with an earlier --json report: new / resolved / unchanged findings
   --fail-on-new            with --baseline: exit 1 only for NEW findings (at --fail-on level, default LOW)
   --ignore-file <file>     suppressions (default <folder>/.cpdra-ignore)
-  --render-png <file.png>  draw the dependency graph (+ <file>-libraries.png) without a screen
+  --render-png <file.png>  draw the views without a screen: graph, <file>-libraries.png, <file>-dsm.png,
+                           <file>-montecarlo.png
   --online                 OSV.dev, CISA KEV, EPSS and Maven Central (cached in ~/.cpdra/cache)
   --repo <dir>             extra local Maven repository; --no-m2 to skip ~/.m2/repository
   --no-transitive          direct dependencies only
   --tree-file <file>       use `mvn dependency:tree` output instead of resolving
   --max-depth <n>          folder scan depth (default 12, with a warning when it cuts)
   --test-scope include|downweight|exclude
-  --trials <n> --seed <n>  Monte Carlo blast radius (0 = off)
+  --trials <n> --seed <n>  Monte Carlo blast radius (default 10000 trials, seed 42; 0 = off)
+  --fix-plan               print the ranked fix plan (also added to --json / --out .html)
+  --patches <dir>          write unified-diff .patch files for the whole plan (your poms are never changed)
+  --insights               informational: copyleft licenses, hidden change coupling from git history
   --help
 ```
 
@@ -108,6 +113,54 @@ finding's fix text, e.g. "Remove this dependency to break every loop: Credit Sco
 - **Double-click / "Animate blast radius":** watch the failure spread hop by hop.
 - Search box, severity filter, libraries on/off, tooltips with the score breakdown and metrics, loop edges in red.
 
+### What-if simulator, fix plan and auto-fix patches
+The **What-if & fix plan** tab (and `--fix-plan` / `--patches`) works on virtual copies of your poms:
+
+- **Commands** (Command pattern, with undo/redo): upgrade a library everywhere, remove a dependency, cut a
+  project-to-project edge, change a parent version. Every score is recomputed. A before/after table shows the
+  deltas, plus which findings disappear and which (if any) appear.
+- **Edits go where the version is written.** If `${log4j.version}` is defined in the parent pom, the upgrade is
+  ONE property change in the parent, and it fixes every child. A library that only arrives transitively is pinned
+  in `<dependencyManagement>`. Projects already on a newer version are not downgraded.
+- **Fix plan:** candidate actions are derived from the findings: one safe upgrade per vulnerable or conflicting
+  library (the version keeps its flavour, so guava `-jre` stays `-jre`), and the suggested cut for each loop. Each
+  candidate is *simulated*, then ranked by risk removed per unit of effort. Effort = poms touched, +2 for a
+  major-version jump, 3 for a structural change.
+- **Patches:** `--patches out/` applies the plan step by step (re-planning after each step) and writes one
+  unified diff per pom plus `all-fixes.patch`. The text edits keep indentation, comments and line endings, and
+  never touch plugin dependencies in `<build>` or profiles. Apply them with `git apply out/all-fixes.patch`.
+  Example: sample3 goes from 89 to 8, and re-analysing the patched copy gives exactly 8.
+
+### Dependency Structure Matrix
+Row uses column. Rows follow the Tarjan "providers first" order, so a cleanly layered system has every mark below
+the diagonal. A loop shows up as a red-framed block with marks above the diagonal; ✕ marks the suggested cut.
+Cells are tinted by the risk of the project being used. Click (GUI) or hover (HTML) a cell for details.
+
+### Monte Carlo blast radius
+Each project fails with probability score/100 × 0.3; a failure breaks everything that depends on it. 10,000 seeded
+trials give the expected number of projects affected, the distribution (histogram) and the most critical projects
+(average damage when they fail). This is shown in the GUI tab, the HTML report and `-montecarlo.png`.
+
+### Interactive HTML report
+`--out report.html` is ONE self-contained file: no CDN and no network, and it works from disk. Vanilla JavaScript
+and SVG give it:
+- sortable project table with the own / inherited / criticality breakdown;
+- filterable findings (severity, rule, project, text) showing the dependency path;
+- a clickable graph (same layout as the app; click = blast radius, wheel = zoom);
+- the DSM, the fix plan, the Monte Carlo charts, loops with suggested cuts, the scoring formula, and insights.
+
+Deep links like `report.html#graphs` open a tab directly. A `<noscript>` summary keeps it readable without
+JavaScript.
+
+### Insights (stretch, informational, not scored)
+`--insights` lists production dependencies whose pom declares a **GPL/AGPL** license (LGPL and "exception"
+licenses are fine). If the folder is a **git repository**, it also lists pairs of projects that change together in
+at least 3 commits and in at least 50% of the changes of either, without declaring a dependency (hidden coupling).
+Commits touching more than 8 projects are ignored as bulk changes.
+
+`package.json` and `build.gradle` are parsed as projects too (ParserFactory): their dependencies are checked by
+the same rules, offline.
+
 ## Rules
 
 | Rule | Severity |
@@ -146,7 +199,7 @@ overall    = 0.5 * max(score) + 0.5 * mean(score weighted by 1 + blastRadius)
 | `samples/sample3-vulnerable-hospital` | overall 89, 7 CRITICAL (Log4Shell, Spring4Shell, Text4Shell, H2, commons-collections) |
 | `samples/sample4-college-erp` | overall 39, ERP Core is a HIGH single point of failure (6 projects), broken `legacy-fees/pom.xml` skipped with a warning |
 | `samples/sample5-transitive-shop` (with `--repo samples/mock-repo`) | overall 85; every risky library arrives transitively (Log4Shell at depth 2, Text4Shell at depth 3, a BOM-managed snakeyaml); exclusions, optional, test scope, nearest-wins and managed versions all at work |
-| `samples/mock-repo` | small offline Maven repository for sample5 and the tests |
+| `samples/mock-repo` | small offline Maven repository for sample5 and the tests (the fictional `legacy-utils` is GPL, to demonstrate `--insights`) |
 
 ## Code layout
 
@@ -163,11 +216,15 @@ com.cpdra
 ├── risk       RiskRule, AbstractRiskRule, RiskFinding, Severity, AnalysisContext
 │   └── rules  Circular, Vulnerable, VersionConflict, SinglePointOfFailure, MissingVersion, Snapshot
 ├── analysis   RiskAnalyzer, AnalysisListener, WorkspaceLoader, ScoringModel, ProjectScore, RiskReport, Workspace,
-│              BaselineComparison, MonteCarloSimulator
-├── export     ReportExporter, Html/Csv/Json/Sarif/CycloneDx exporters, ImageRenderer (--render-png)
+│              BaselineComparison, MonteCarloSimulator, Insights
+├── export     ReportExporter, Html (interactive, template resource)/Csv/Json/Sarif/CycloneDx exporters,
+│              ImageRenderer (--render-png)
+├── sim        WhatIfCommand + Commands (Command), WhatIfSimulator (undo/redo), PomEdit, FixPlanner, AutoFix,
+│              PatchGenerator, SimulationDelta
 ├── config     AnalysisConfig (immutable, Builder), AppSettings, SuppressionFile, TestScopePolicy
 ├── util       Json, Xml (safe parser), Hashing, UnifiedDiff, HttpTransport
-└── ui         MainWindow, GraphPanel, table models, SwingAnalysisListener
+└── ui         MainWindow, GraphPanel, DsmPanel, MonteCarloPanel, WhatIfPanel, table models, SwingAnalysisListener
+    ├── charts DsmModel, DsmRenderer, MonteCarloChart (shared by GUI, PNG)
     └── graph  GraphModel, ForceLayout (Fruchterman-Reingold), GraphRenderer (shared by GUI and PNG), ViewState
 ```
 
@@ -181,12 +238,13 @@ com.cpdra
 | Singleton | `VulnerabilityDatabase.getInstance()` (built-in data), `AppSettings.getInstance()` (GUI preferences) |
 | Observer | `AnalysisListener`; `MainWindow` listens to `RiskAnalyzer` through `SwingAnalysisListener` (Decorator → EDT) |
 | Builder | `AnalysisConfig`, `Project`, `RiskFinding` |
-| Composite | `ChainRepository` (several repositories as one), `CombinedVulnerabilitySource` (OSV + built-in) |
-| Immutable objects | `Version`, `Dependency`, `Project`, `AnalysisConfig`, `Workspace`, `RiskFinding`, `ViewState` |
+| Composite | `ChainRepository` (several repositories as one), `CombinedVulnerabilitySource` (OSV + built-in), `Commands.All` |
+| Command | `WhatIfCommand` (BumpLibrary, RemoveDependency, CutEdge, ChangeParentVersion); `WhatIfSimulator` is the invoker with undo/redo stacks |
+| Immutable objects | `Version`, `Dependency`, `Project`, `PomModel`, `AnalysisConfig`, `Workspace`, `RiskReport`, `RiskFinding`, `ViewState`; undo is just "go back to the previous workspace" |
 
 ## Tests
 
-141 JUnit 5 tests:
+162 JUnit 5 tests:
 - the 21 original test ideas, with expectations adapted where bugs were fixed;
 - a regression test per version-1 bug;
 - golden tests for the samples;
@@ -194,10 +252,42 @@ com.cpdra
 - a parser fuzz test;
 - transitive resolution against the mock repository;
 - OSV/KEV/EPSS and Maven Central played back from recorded files (**tests never use the network**);
-- scoring, suppression and baseline tests, headless rendering, and CLI exit codes.
+- scoring, suppression and baseline tests, headless rendering, and CLI exit codes;
+- the simulator (undo/redo, parent-property bumps, no downgrades), the fix plan, and patches applied to a temp
+  copy (the score must drop exactly as simulated; the samples must stay byte-for-byte unchanged);
+- layout-preserving pom edits, a diff/apply round trip, DSM, HTML self-containment and escaping, and insights
+  (including a throw-away git repository).
 
 Run with `mvn test`, or without Maven:
 
 ```sh
 JUNIT_JAR=path/to/junit-platform-console-standalone-1.10.2.jar sh run-tests.sh
 ```
+
+## Diagrams
+
+UML and architecture diagrams are PlantUML sources in [docs/diagrams/src](docs/diagrams/src). Rendered PNGs are in
+`docs/diagrams/`, and the version-1 originals are in `docs/diagrams/original/`. Diagrams included:
+- use cases;
+- class diagrams (model/parser/graph, and risk/analysis/sim/export);
+- sequence, activity and state diagrams;
+- layered architecture;
+- DFD levels 0 and 1.
+
+Re-render them with:
+
+```sh
+java -jar plantuml.jar -tpng -o .. docs/diagrams/src/*.puml
+```
+
+## GUI tabs
+
+| Tab | What it shows |
+|---|---|
+| Projects | scores with the own/inherited/criticality breakdown, and the selected project's details |
+| Dependency graph | force-directed graph; click = blast radius, double-click = animated ripple |
+| All risks | every finding |
+| Matrix (DSM) | dependency structure matrix; click a cell for details |
+| Blast radius simulation | Monte Carlo histogram and most critical projects |
+| What-if & fix plan | virtual edits with undo/redo, the ranked fix plan, "Save patches..." |
+| Warnings | skipped files, unresolved libraries, network fallbacks |

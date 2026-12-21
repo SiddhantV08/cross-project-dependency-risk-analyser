@@ -1,0 +1,40 @@
+@startuml activity
+title Activity - analysis pipeline (CLI and GUI)
+start
+:Parse options / settings into an immutable AnalysisConfig;
+:Walk the folder (depth limit; warn if truncated);
+:Read every pom.xml / package.json / build.gradle;
+if (file broken?) then (yes)
+  :Add a warning, skip the file;
+endif
+:Build effective models (parent chain, properties,\ndependencyManagement, BOM imports);
+if (--tree-file?) then (yes)
+  :Use mvn dependency:tree output;
+else (no)
+  :Resolve transitive dependencies\n(scanned set -> ~/.m2 / --repo -> Maven Central if --online);
+endif
+if (--online?) then (yes)
+  :Query OSV.dev, CISA KEV, EPSS;
+  if (network fails?) then (yes)
+    :Warn; use the built-in database;
+  endif
+endif
+:Build the graph; Tarjan SCC + Johnson cycles; cuts (FAS);
+:Run the 6 rules; apply .cpdra-ignore;
+:Score (own, inherited, criticality) and overall;
+:Monte Carlo blast radius;
+if (--baseline?) then (yes)
+  :Compare fingerprints: new / resolved / unchanged;
+endif
+if (--fix-plan or --patches?) then (yes)
+  :Simulate candidate fixes, rank them;
+  :Write .patch files (never touch poms);
+endif
+:Export HTML / CSV / JSON / SARIF / SBOM / PNG;
+if (findings at --fail-on or new at --fail-on-new?) then (yes)
+  :exit 1;
+else (no)
+  :exit 0;
+endif
+stop
+@enduml

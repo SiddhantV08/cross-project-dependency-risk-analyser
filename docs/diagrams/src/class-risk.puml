@@ -1,0 +1,149 @@
+@startuml class-risk
+title Class diagram - risk rules, analysis, simulation and export
+skinparam classAttributeIconSize 0
+package risk {
+  interface RiskRule <<Strategy>>  {
+  +check(context)
+}
+  abstract class AbstractRiskRule <<Template Method>>  {
+  +check(context) : final
+  {abstract} #findRisks(context)
+}
+  class CircularDependencyRule
+  class VulnerableLibraryRule
+  class VersionConflictRule
+  class SinglePointOfFailureRule
+  class MissingVersionRule
+  class SnapshotDependencyRule
+  class RiskFinding <<immutable>>  {
+  fingerprint
+  ruleId
+  severity
+  projectKey
+  libraryKey
+  version
+  cveId
+  scope
+  evidencePath
+}
+  class AnalysisContext
+  RiskRule <|.. AbstractRiskRule
+  AbstractRiskRule <|-- CircularDependencyRule
+  AbstractRiskRule <|-- VulnerableLibraryRule
+  AbstractRiskRule <|-- VersionConflictRule
+  AbstractRiskRule <|-- SinglePointOfFailureRule
+  AbstractRiskRule <|-- MissingVersionRule
+  AbstractRiskRule <|-- SnapshotDependencyRule
+  AbstractRiskRule ..> RiskFinding : creates
+}
+package vuln {
+  interface VulnerabilitySource <<Strategy>>
+  class VulnerabilityDatabase <<Singleton>>
+  class OsvClient
+  class ExploitIntel  {
+  KEV
+  EPSS
+}
+  class CombinedVulnerabilitySource <<Composite>>
+  VulnerabilitySource <|.. VulnerabilityDatabase
+  VulnerabilitySource <|.. CombinedVulnerabilitySource
+  CombinedVulnerabilitySource --> VulnerabilityDatabase
+  CombinedVulnerabilitySource ..> OsvClient
+  CombinedVulnerabilitySource ..> ExploitIntel
+}
+package config {
+  class AnalysisConfig <<immutable, Builder>>
+  class AppSettings <<Singleton>>  {
+  GUI preferences
+  +toAnalysisConfig()
+}
+  class SuppressionFile
+}
+package analysis {
+  interface AnalysisListener <<Observer>>
+  class RiskAnalyzer  {
+  +analyzeFolder()
+  +analyze(workspace)
+}
+  class Workspace <<immutable>>  {
+  +withRawModels()
+  +withProjects()
+}
+  class ScoringModel
+  class ProjectScore
+  class RiskReport <<immutable>>
+  class MonteCarloSimulator
+  class BaselineComparison
+  RiskAnalyzer o-- "*" RiskRule
+  RiskAnalyzer o-- "*" AnalysisListener
+  RiskAnalyzer --> AnalysisConfig
+  RiskAnalyzer ..> ScoringModel
+  RiskAnalyzer ..> MonteCarloSimulator
+  RiskAnalyzer ..> RiskReport : produces
+  RiskReport *-- ProjectScore
+  RiskReport --> Workspace
+}
+package sim {
+  interface WhatIfCommand <<Command>>  {
+  +edits(workspace)
+  +describe()
+  +effort()
+}
+  class "Commands.BumpLibrary" as Bump
+  class "Commands.CutEdge" as Cut
+  class "Commands.RemoveDependency" as Rem
+  class "Commands.ChangeParentVersion" as Par
+  class "Commands.All" as All <<Composite>>
+  interface PomEdit <<sealed>>  {
+  +apply(model)
+  +applyToText(xml)
+}
+  class WhatIfSimulator <<Invoker>>  {
+  undo stack
+  redo stack
+  +execute()
+  +undo()
+  +redo()
+}
+  class FixPlanner
+  class AutoFix
+  class PatchGenerator
+  class SimulationDelta
+  WhatIfCommand <|.. Bump
+  WhatIfCommand <|.. Cut
+  WhatIfCommand <|.. Rem
+  WhatIfCommand <|.. Par
+  WhatIfCommand <|.. All
+  All o-- WhatIfCommand
+  WhatIfCommand ..> PomEdit
+  WhatIfSimulator --> RiskAnalyzer
+  FixPlanner --> WhatIfSimulator
+  AutoFix ..> FixPlanner
+  PatchGenerator ..> PomEdit
+  WhatIfSimulator ..> SimulationDelta
+}
+package export {
+  interface ReportExporter <<Strategy>>  {
+  {static} +forFile(path) : Factory method
+}
+  class HtmlExporter
+  class CsvExporter
+  class JsonExporter
+  class SarifExporter
+  class CycloneDxExporter
+  ReportExporter <|.. HtmlExporter
+  ReportExporter <|.. CsvExporter
+  ReportExporter <|.. JsonExporter
+  ReportExporter <|.. SarifExporter
+  ReportExporter <|.. CycloneDxExporter
+}
+package ui {
+  class MainWindow
+  class SwingAnalysisListener <<Decorator>>  {
+  forwards on the EDT
+}
+  AnalysisListener <|.. MainWindow
+  AnalysisListener <|.. SwingAnalysisListener
+  SwingAnalysisListener --> MainWindow
+}
+@enduml

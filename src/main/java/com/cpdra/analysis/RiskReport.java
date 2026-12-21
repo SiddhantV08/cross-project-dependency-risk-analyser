@@ -29,6 +29,7 @@ public final class RiskReport {
     private final LocalDateTime createdAt;
     private final BaselineComparison baseline;   // null unless --baseline was given
     private final List<Map<String, Object>> fixPlan; // empty unless a fix plan was computed (plain maps: no sim dependency)
+    private final Map<String, Object> insights;      // null unless --insights (see Insights)
 
     public RiskReport(Workspace workspace, DependencyGraph graph, AnalysisConfig config, List<RiskFinding> findings,
                       List<SuppressionFile.Suppressed> suppressed, List<ProjectScore> scores, List<String> warnings,
@@ -55,9 +56,11 @@ public final class RiskReport {
         this.createdAt = LocalDateTime.now();
         this.baseline = null;
         this.fixPlan = List.of();
+        this.insights = null;
     }
 
-    private RiskReport(RiskReport r, BaselineComparison baseline, List<Map<String, Object>> fixPlan) {
+    private RiskReport(RiskReport r, BaselineComparison baseline, List<Map<String, Object>> fixPlan,
+                       Map<String, Object> insights) {
         this.workspace = r.workspace;
         this.graph = r.graph;
         this.config = r.config;
@@ -71,16 +74,26 @@ public final class RiskReport {
         this.createdAt = r.createdAt;
         this.baseline = baseline;
         this.fixPlan = List.copyOf(fixPlan);
+        this.insights = insights;
     }
 
     /** The same report with a comparison against an earlier run attached (reports are immutable). */
     public RiskReport withBaseline(BaselineComparison comparison) {
-        return new RiskReport(this, comparison, fixPlan);
+        return new RiskReport(this, comparison, fixPlan, insights);
     }
 
     /** The same report with a ranked fix plan attached (see com.cpdra.sim.FixPlanner). */
     public RiskReport withFixPlan(List<Map<String, Object>> plan) {
-        return new RiskReport(this, baseline, plan);
+        return new RiskReport(this, baseline, plan, insights);
+    }
+
+    /** The same report with informational insights attached (licenses, change coupling). */
+    public RiskReport withInsights(Map<String, Object> extra) {
+        return new RiskReport(this, baseline, fixPlan, extra);
+    }
+
+    public Map<String, Object> getInsights() {
+        return insights;
     }
 
     public List<Map<String, Object>> getFixPlan() { return fixPlan; }

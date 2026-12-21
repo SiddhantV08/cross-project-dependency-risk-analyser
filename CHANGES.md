@@ -111,3 +111,39 @@ Smaller decisions:
   O(n²) memory and the test ran out of heap. A BFS per call is cheap for real workspaces.
 - **Johnson's algorithm:** now re-splits only the SCC that lost its start node, instead of searching the whole rest of
   the graph from every start node. A 20,000-project ring went from about 26 s to 60 ms.
+
+## Phase 3: simulation, fix planning and new views
+
+These are all new features; none of them existed in version 1. None of them changes any score.
+
+| Feature | Notes |
+|---|---|
+| What-if simulator | Command pattern with undo/redo. Edits are applied to in-memory pom models (`PomModel.with*`) and the workspace is rebuilt (`Workspace.withRawModels`); files are never written |
+| Version location tracking | `Dependency` now records the pom (and property) its version text lives in. This is what makes "bump the parent property once" possible. `Dependency.equals` was added (version 1 used identity), so unchanged projects keep their resolution in simulations |
+| Re-resolution rule | a project is re-resolved when its dependencies OR its `<dependencyManagement>` change (a managed version steers transitive versions) |
+| Fix plan | candidates from findings, each one simulated, ranked by risk removed per effort. Upgrades never downgrade a project that is already newer, and keep the version flavour (`-jre`) |
+| Auto-fix patches | layout-preserving text edits + unified diff. Verified with `git apply` on a copy: sample3 89 -> 8, sample2 56 -> 13 (both loops cut; a SNAPSHOT and a single-point-of-failure finding remain, they have no automatic fix) |
+| `UnifiedDiff` | deletions are now printed before insertions (standard `diff -u` order); `apply()` was added (used by tests) |
+| DSM, Monte Carlo chart | GUI tabs and `--render-png` (`-dsm.png`, `-montecarlo.png`) |
+| HTML report | version 1 wrote static tables. It is now a self-contained interactive page (template resource + embedded JSON, no network). Names are escaped, and the JSON is made inert inside `<script>` |
+| Insights (stretch) | GPL/AGPL license check and git change coupling; informational only |
+| Mock repository | `legacy-utils` now declares a GPL license and `log4j-core 2.14.1` its Apache license (for `--insights`); resolution results are unchanged |
+
+Stretch items not done: staleness ("how far behind the latest release", which needs `maven-metadata.xml` from
+Maven Central). License data is read only from poms that are available locally or via `--online`. Gradle and
+package.json projects are parsed, but they get no transitive resolution and no patches.
+
+## Final comparison with version 1
+
+The same four samples were run through both CLIs (version 2 offline, `--no-m2`):
+
+| Sample | v1 overall | v2 overall | Why it differs |
+|---|---|---|---|
+| sample1-healthy-shop | 0 | 0 | same: no findings |
+| sample2-circular-banking | 42 | 56 | one finding per loop (not one per member); √n sharing; criticality; overall now blends max and mean |
+| sample3-vulnerable-hospital | 70 | 89 | verified CVE ranges (no Log4Shell false positive on 2.16+, h2 fix 2.0.206); test-scope junit down-weighted; saturating curve, so 5 criticals count more than 3 |
+| sample4-college-erp | 11 | 39 | ERP Core's risk is inherited by its 6 dependents and weighted by its blast radius; the broken `legacy-fees` pom is still skipped with a warning |
+| sample5-transitive-shop (new) | n/a | 85 | needs transitive resolution (`--repo samples/mock-repo`) |
+
+The ERP Core SPOF finding (6 dependents, HIGH) and the "broken pom skipped with a warning" behaviour are the same
+as in version 1.

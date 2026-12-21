@@ -1,0 +1,21 @@
+@startuml state
+title State - main window and what-if simulator
+[*] --> Idle
+Idle --> Analysing : open folder / load sample
+Analysing --> Showing : onAnalysisFinished
+Analysing --> Idle : onAnalysisFailed (dialog)
+Showing --> Analysing : open another folder
+Showing --> Exporting : Export report...
+Exporting --> Showing
+state Showing {
+  [*] --> Baseline
+  Baseline --> Simulated : execute(command)
+  Simulated --> Simulated : execute(command)\n[redo stack cleared]
+  Simulated --> Simulated : undo [more history]\nredo [redo stack not empty]
+  Simulated --> Baseline : undo [last step] / reset
+  Simulated --> Planning : compute fix plan
+  Baseline --> Planning : compute fix plan
+  Planning --> Simulated : try action / apply whole plan
+  Simulated --> Simulated : save patches
+}
+@enduml
