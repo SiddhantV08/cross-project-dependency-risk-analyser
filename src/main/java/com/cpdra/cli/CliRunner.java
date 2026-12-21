@@ -12,6 +12,12 @@ import com.cpdra.risk.Severity;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import com.cpdra.sim.AutoFix;
+import com.cpdra.sim.FixPlanner;
+import com.cpdra.sim.PatchGenerator;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -82,7 +88,11 @@ public final class CliRunner {
         RiskReport report = analyzer.analyze(workspace);
         if (o.baseline != null) report = report.withBaseline(com.cpdra.analysis.BaselineComparison.compare(report, o.baseline));
 
+        if (o.fixPlan || o.patchesDir != null) report = report.withFixPlan(fixPlanMaps(report));
+
         printSummary(report, o.quiet);
+        if (o.fixPlan) printFixPlan(report);
+        if (o.patchesDir != null) writePatches(report, o.patchesDir);
 
         for (Path p : o.outputs) save(ReportExporter.forFile(p), report, p);
         for (String[] t : o.typedOutputs) save(ReportExporter.forFormat(t[0]), report, Paths.get(t[1]));
@@ -108,6 +118,46 @@ public final class CliRunner {
         }
         return code;
     }
+
+    private static List<Map<String, Object>> fixPlanMaps(RiskReport report) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (FixPlanner.FixAction a : new FixPlanner(report).plan(MAX_PLAN)) list.add(a.toMap());
+        return list;
+    }
+
+    private void printFixPlan(RiskReport report) {
+        List<Map<String, Object>> plan = report.getFixPlan();
+        out.println();
+        out.println("Fix plan (ranked by risk removed per unit of effort; every number comes from a simulation):");
+        if (plan.isEmpty()) {
+            out.println("  nothing to do: no finding has an automatic fix");
+            return;
+        }
+        int n = 1;
+        for (Map<String, Object> a : plan) {
+            out.printf("  %d. %s%n     effort %s, risk removed %s, overall %s -> %s, resolves %s finding(s)%s%n", n++,
+                    a.get("action"), a.get("effort"), a.get("riskRemoved"), a.get("overallBefore"), a.get("overallAfter"),
+                    a.get("findingsResolved"),
+                    ((Number) a.get("findingsIntroduced")).intValue() > 0 ? ", adds " + a.get("findingsIntroduced") : "");
+            for (Object e : (List<?>) a.get("edits")) out.println("       - " + e);
+        }
+    }
+
+    private void writePatches(RiskReport report, Path dir) throws IOException {
+        AutoFix.Result r = AutoFix.run(report, MAX_PLAN);
+        List<Path> files = PatchGenerator.write(report.getWorkspace(), r.edits(), dir);
+        out.println();
+        if (files.isEmpty()) {
+            out.println("Patches: nothing to patch.");
+            return;
+        }
+        out.println("Patches (" + r.applied().size() + " actions; simulated overall score " + r.before().getOverallScore()
+                + " -> " + r.after().getOverallScore() + "). Your poms were NOT changed; review, then apply with "
+                + "'git apply <file>' in " + report.getWorkspace().getRoot() + ":");
+        for (Path p : files) out.println("  " + p.toAbsolutePath());
+    }
+
+    private static final int MAX_PLAN = 15;
 
     private void save(ReportExporter exporter, RiskReport report, Path file) throws IOException {
         Path parent = file.toAbsolutePath().getParent();

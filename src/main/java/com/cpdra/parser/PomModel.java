@@ -42,6 +42,10 @@ public final class PomModel {
         public boolean isBomImport() {
             return "import".equalsIgnoreCase(scope) && "pom".equalsIgnoreCase(type);
         }
+
+        public RawDependency withVersion(String newVersion) {
+            return new RawDependency(groupId, artifactId, newVersion, scope, type, optional, exclusions);
+        }
     }
 
     /** The &lt;parent&gt; element. relativePath defaults to "../pom.xml" like in Maven. */
@@ -94,6 +98,57 @@ public final class PomModel {
         this.modules = List.copyOf(modules);
         this.licenses = List.copyOf(licenses);
         this.warnings = List.copyOf(warnings);
+    }
+
+    // ---- copies with one change (used by the what-if simulator; the model itself stays immutable)
+
+    private PomModel copy(ParentRef newParent, Map<String, String> newProps, List<RawDependency> newDeps,
+                          List<RawDependency> newManaged) {
+        return new PomModel(file, groupId, artifactId, version, name, packaging, newParent, newProps, newDeps,
+                newManaged, modules, licenses, warnings);
+    }
+
+    public PomModel withProperty(String key, String value) {
+        Map<String, String> p = new LinkedHashMap<>(properties);
+        p.put(key, value);
+        return copy(parent, p, dependencies, managedDependencies);
+    }
+
+    public PomModel withParentVersion(String newVersion) {
+        if (parent == null) return this;
+        return copy(new ParentRef(parent.groupId, parent.artifactId, newVersion, parent.relativePath), properties,
+                dependencies, managedDependencies);
+    }
+
+    public PomModel withDependencies(List<RawDependency> deps) {
+        return copy(parent, properties, deps, managedDependencies);
+    }
+
+    public PomModel withManagedDependencies(List<RawDependency> managed) {
+        return copy(parent, properties, dependencies, managed);
+    }
+
+    /**
+     * "groupId:artifactId" of a raw dependency, resolving the usual ${project.groupId}-style references
+     * and this pom's own properties (enough to find a dependency again for editing).
+     */
+    public String keyOf(RawDependency d) {
+        return simple(d.groupId) + ":" + simple(d.artifactId);
+    }
+
+    private String simple(String text) {
+        if (text == null || !text.contains("${")) return text;
+        Map<String, String> props = new LinkedHashMap<>(properties);
+        String g = getEffectiveGroupId();
+        if (g != null) {
+            props.put("project.groupId", g);
+            props.put("pom.groupId", g);
+            props.put("groupId", g);
+        }
+        props.put("project.artifactId", artifactId);
+        if (parent != null) props.put("project.parent.groupId", parent.groupId);
+        String r = EffectiveModelBuilder.resolve(text, props);
+        return r == null ? text : r;
     }
 
     public Path getFile() {

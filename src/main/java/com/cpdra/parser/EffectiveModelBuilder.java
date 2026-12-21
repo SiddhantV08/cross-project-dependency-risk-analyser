@@ -111,11 +111,13 @@ public class EffectiveModelBuilder {
         // 2. Properties: from the top-most parent down, so children win. Remember where each came from.
         Map<String, String> props = new LinkedHashMap<>();
         Map<String, String> propOrigin = new LinkedHashMap<>();
+        Map<String, String> propPom = new LinkedHashMap<>();       // property -> key of the pom defining it
         for (int i = chain.size() - 1; i >= 0; i--) {
             PomModel m = chain.get(i);
             for (Map.Entry<String, String> e : m.properties.entrySet()) {
                 props.put(e.getKey(), e.getValue());
                 propOrigin.put(e.getKey(), describe(m));
+                propPom.put(e.getKey(), m.getKey());
             }
         }
         String versionText = model.getEffectiveVersionText();
@@ -137,7 +139,10 @@ public class EffectiveModelBuilder {
                 }
                 String key = resolve(d.groupId, props) + ":" + resolve(d.artifactId, props);
                 Version v = safeVersion(resolve(d.version, props));
-                managed.putIfAbsent(key, new ManagedEntry(v, d.scope, source, "<dependencyManagement> in " + describe(m)));
+                String prop = d.version != null && d.version.contains("${") ? propertyName(d.version) : null;
+                String where = prop != null && propPom.containsKey(prop) ? propPom.get(prop) : m.getKey();
+                managed.putIfAbsent(key, new ManagedEntry(v, d.scope, source, "<dependencyManagement> in " + describe(m),
+                        where, prop != null && propPom.containsKey(prop) ? prop : null));
             }
         }
         if (bomDepth < MAX_BOM_DEPTH) {
@@ -151,7 +156,7 @@ public class EffectiveModelBuilder {
                     Project bomProject = build(bomModel, bomDepth + 1);
                     for (Map.Entry<String, Version> e : bomProject.getManagedVersions().entrySet()) {
                         managed.putIfAbsent(e.getKey(), new ManagedEntry(e.getValue(), null, VersionSource.BOM,
-                                "BOM " + g + ":" + a + ":" + v));
+                                "BOM " + g + ":" + a + ":" + v, null, null));
                     }
                 } catch (InvalidPomException ignored) {
                     // a broken BOM just contributes nothing
@@ -178,7 +183,8 @@ public class EffectiveModelBuilder {
         for (int i = 0; i < chain.size(); i++) {
             for (PomModel.RawDependency raw : chain.get(i).dependencies) {
                 Dependency d = toDependency(raw, props, propOrigin, managed);
-                if (d != null && declared.add(d.getKey())) builder.addDependency(d);
+                if (d == null || !declared.add(d.getKey())) continue;
+                builder.addDependency(locate(d, raw, chain.get(i), propPom, managed));
             }
         }
         return builder.build();
@@ -229,6 +235,33 @@ public class EffectiveModelBuilder {
         }
         return new Dependency(new Library(g, a), version, raw.version, Scope.parse(scopeText), raw.optional,
                 exclusions, source, origin, range);
+    }
+
+    /** Records which pom (and property) holds the version text, so fixes can edit the right file. */
+    private static Dependency locate(Dependency d, PomModel.RawDependency raw, PomModel declaredIn,
+                                     Map<String, String> propPom, Map<String, ManagedEntry> managed) {
+        switch (d.getVersionSource()) {
+            case DECLARED:
+                return d.withVersionLocation(declaredIn.getKey(), null);
+            case PROPERTY: {
+                String prop = propertyName(raw.version);
+                return d.withVersionLocation(prop == null ? declaredIn.getKey() : propPom.getOrDefault(prop, declaredIn.getKey()), prop);
+            }
+            case MANAGED:
+            case PARENT_MANAGED: {
+                ManagedEntry m = managed.get(d.getKey());
+                return m == null ? d : d.withVersionLocation(m.pomKey, m.property);
+            }
+            default:
+                return d;
+        }
+    }
+
+    /** "${a.b}" -> "a.b" (the first property in the text), else null. */
+    static String propertyName(String text) {
+        if (text == null) return null;
+        Matcher m = PROPERTY.matcher(text);
+        return m.find() ? m.group(1) : null;
     }
 
     private static void putBuiltIns(Map<String, String> props, PomModel model, String groupId, String versionText) {
@@ -311,8 +344,12 @@ public class EffectiveModelBuilder {
         final String scope;
         final VersionSource source;
         final String origin;
+        final String pomKey;      // pom whose text holds the version
+        final String property;    // property name if the managed version is ${...}
 
-        ManagedEntry(Version version, String scope, VersionSource source, String origin) {
+        ManagedEntry(Version version, String scope, VersionSource source, String origin, String pomKey, String property) {
+            this.pomKey = pomKey;
+            this.property = property;
             this.version = version;
             this.scope = scope;
             this.source = source;

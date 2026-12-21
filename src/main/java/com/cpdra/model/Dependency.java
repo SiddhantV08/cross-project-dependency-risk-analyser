@@ -22,6 +22,8 @@ public final class Dependency {
     private final VersionSource versionSource;
     private final String versionOrigin;     // human text: "property log4j.version in erp-parent/pom.xml"
     private final VersionRange range;       // set when rawVersion is a range like [1.0,2.0)
+    private final String versionPom;        // key of the pom whose text holds the version (for fixes and patches)
+    private final String versionProperty;   // the property name when the version comes from ${...}
 
     /** Short constructor kept from version 1 (used by tests). */
     public Dependency(Library library, Version version, String scope, String rawVersion) {
@@ -41,6 +43,40 @@ public final class Dependency {
         this.versionSource = versionSource == null ? VersionSource.MISSING : versionSource;
         this.versionOrigin = versionOrigin;
         this.range = range;
+        this.versionPom = null;
+        this.versionProperty = null;
+    }
+
+    private Dependency(Dependency d, String versionPom, String versionProperty) {
+        this.library = d.library;
+        this.version = d.version;
+        this.rawVersion = d.rawVersion;
+        this.scope = d.scope;
+        this.optional = d.optional;
+        this.exclusions = d.exclusions;
+        this.versionSource = d.versionSource;
+        this.versionOrigin = d.versionOrigin;
+        this.range = d.range;
+        this.versionPom = versionPom;
+        this.versionProperty = versionProperty;
+    }
+
+    /**
+     * A copy that remembers WHERE its version is written: the pom key, and the property name if any.
+     * Version sources: DECLARED = the &lt;version&gt; of this dependency in pom {@code pomKey};
+     * PROPERTY = property {@code property} in pom {@code pomKey}; MANAGED / PARENT_MANAGED = the
+     * &lt;dependencyManagement&gt; entry in pom {@code pomKey}; BOM = an imported BOM (not editable here).
+     */
+    public Dependency withVersionLocation(String pomKey, String property) {
+        return new Dependency(this, pomKey, property);
+    }
+
+    public String getVersionPom() {
+        return versionPom;
+    }
+
+    public String getVersionProperty() {
+        return versionProperty;
     }
 
     public Library getLibrary() {
@@ -130,6 +166,22 @@ public final class Dependency {
         return new Dependency(library, newVersion, newVersion == null ? null : newVersion.getText(), scope,
                 optional, exclusions, newVersion == null ? VersionSource.MISSING : VersionSource.DECLARED,
                 "what-if edit", null);
+    }
+
+    /** Two dependencies are equal when they resolve the same way (where the version text lives does not matter). */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Dependency)) return false;
+        Dependency d = (Dependency) o;
+        return library.equals(d.library) && java.util.Objects.equals(version, d.version)
+                && java.util.Objects.equals(rawVersion, d.rawVersion) && scope == d.scope && optional == d.optional
+                && exclusions.equals(d.exclusions) && java.util.Objects.equals(String.valueOf(range), String.valueOf(d.range));
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(library, version, scope, optional);
     }
 
     @Override

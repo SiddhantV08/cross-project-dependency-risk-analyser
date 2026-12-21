@@ -3,7 +3,9 @@ package com.cpdra.analysis;
 import com.cpdra.config.SuppressionFile;
 import com.cpdra.model.Project;
 import com.cpdra.parser.PomModel;
+import com.cpdra.parser.ProjectLoader;
 import com.cpdra.resolve.DependencyResolution;
+import com.cpdra.resolve.PomRepository;
 import com.cpdra.vuln.VulnerabilitySource;
 
 import java.nio.file.Path;
@@ -33,11 +35,20 @@ public final class Workspace {
     private final SuppressionFile suppressions;
     /** Re-resolves one project after an edit (null = direct dependencies only). */
     private final Function<Project, DependencyResolution> resolver;
+    /** Where parents and BOMs outside the scanned folder come from (needed to rebuild edited poms). */
+    private final PomRepository repository;
 
     public Workspace(String sourceName, Path root, List<Project> projects, List<String> warnings,
                      Map<String, PomModel> rawModels, Map<String, DependencyResolution> resolutions,
                      VulnerabilitySource vulnerabilities, SuppressionFile suppressions,
                      Function<Project, DependencyResolution> resolver) {
+        this(sourceName, root, projects, warnings, rawModels, resolutions, vulnerabilities, suppressions, resolver, null);
+    }
+
+    public Workspace(String sourceName, Path root, List<Project> projects, List<String> warnings,
+                     Map<String, PomModel> rawModels, Map<String, DependencyResolution> resolutions,
+                     VulnerabilitySource vulnerabilities, SuppressionFile suppressions,
+                     Function<Project, DependencyResolution> resolver, PomRepository repository) {
         this.sourceName = sourceName;
         this.root = root;
         this.projects = List.copyOf(projects);
@@ -47,6 +58,7 @@ public final class Workspace {
         this.vulnerabilities = vulnerabilities;
         this.suppressions = suppressions == null ? SuppressionFile.empty() : suppressions;
         this.resolver = resolver;
+        this.repository = repository == null ? PomRepository.NONE : repository;
     }
 
     /** A workspace made from projects only (tests, version-1 API). */
@@ -65,14 +77,38 @@ public final class Workspace {
         for (Project p : newProjects) {
             Project before = old.get(p.getKey());
             DependencyResolution r = resolutions.get(p.getKey());
-            if (before != null && before.getDependencies().equals(p.getDependencies()) && r != null) {
+            // dependencyManagement also steers transitive versions, so it must match too
+            if (before != null && r != null && before.getDependencies().equals(p.getDependencies())
+                    && before.getManagedVersions().equals(p.getManagedVersions())) {
                 res.put(p.getKey(), r);
             } else if (resolver != null) {
                 res.put(p.getKey(), resolver.apply(p));
             }
         }
-        return new Workspace(sourceName, root, newProjects, warnings, rawModels, res, vulnerabilities, suppressions, resolver);
+        return new Workspace(sourceName, root, newProjects, warnings, rawModels, res, vulnerabilities, suppressions,
+                resolver, repository);
     }
+
+    /**
+     * A copy where some pom models were edited (what-if simulator). Every Maven project is rebuilt, because an
+     * edit in a parent changes its children; projects whose dependencies did not change keep their resolution.
+     * Projects from other ecosystems (package.json, Gradle) are kept as they are.
+     */
+    public Workspace withRawModels(Map<String, PomModel> edited) {
+        Map<String, PomModel> models = new LinkedHashMap<>(rawModels);
+        models.putAll(edited);
+        Map<String, Project> rebuilt = ProjectLoader.buildProjects(models, repository, new ArrayList<>());
+        List<Project> newProjects = new ArrayList<>();
+        for (Project p : projects) {
+            Project r = rebuilt.get(p.getKey());
+            newProjects.add(r != null && rawModels.containsKey(p.getKey()) ? r : p);
+        }
+        Workspace copy = new Workspace(sourceName, root, projects, warnings, models, resolutions, vulnerabilities,
+                suppressions, resolver, repository);
+        return copy.withProjects(newProjects);
+    }
+
+    public PomRepository getRepository() { return repository; }
 
     public String getSourceName() { return sourceName; }
     public Path getRoot() { return root; }

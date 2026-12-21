@@ -128,7 +128,7 @@ public class WorkspaceLoader {
         String name = folder.toAbsolutePath().normalize().getFileName() == null ? folder.toString()
                 : folder.toAbsolutePath().normalize().getFileName().toString();
         return new Workspace(name, folder, loaded.getProjects(), warnings, loaded.getRawModels(), resolutions,
-                vulns, suppressions, resolver);
+                vulns, suppressions, resolver, repository);
     }
 
     /** Local repositories from the config (e.g. ~/.m2/repository, samples/mock-repo), then Maven Central if online. */

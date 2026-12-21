@@ -39,12 +39,12 @@ public final class UnifiedDiff {
             if (i < n && j < m && a.get(i).equals(b.get(j))) {
                 ops.add(new char[]{' '});
                 idx.add(new int[]{i++, j++});
-            } else if (j < m && (i == n || lcs[i][j + 1] >= lcs[i + 1][j])) {
+            } else if (i < n && (j == m || lcs[i + 1][j] >= lcs[i][j + 1])) {
+                ops.add(new char[]{'-'});             // deletions first, like "diff -u"
+                idx.add(new int[]{i++, j});
+            } else {
                 ops.add(new char[]{'+'});
                 idx.add(new int[]{i, j++});
-            } else {
-                ops.add(new char[]{'-'});
-                idx.add(new int[]{i++, j});
             }
         }
 
@@ -92,6 +92,51 @@ public final class UnifiedDiff {
             k = end;
         }
         return out.toString();
+    }
+
+    /**
+     * Applies a single-file unified diff (as made by {@link #diff}) to {@code original}, like "patch -p1".
+     * Context and removed lines must match exactly, otherwise an IllegalArgumentException is thrown.
+     * Used by the tests to prove a generated patch really works; the line ending style of the original is kept.
+     */
+    public static String apply(String original, String patch) {
+        String nl = original.contains("\r\n") ? "\r\n" : "\n";
+        List<String> src = lines(original);
+        List<String> out = new ArrayList<>();
+        int pos = 0; // next unread line of src
+        List<String> p = lines(patch);
+        int k = 0;
+        while (k < p.size()) {
+            String line = p.get(k);
+            if (!line.startsWith("@@")) {
+                k++;
+                continue;
+            }
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("@@ -(\\d+)(?:,(\\d+))? \\+\\d+(?:,\\d+)? @@").matcher(line);
+            if (!m.find()) throw new IllegalArgumentException("Bad hunk header: " + line);
+            int start = Integer.parseInt(m.group(1));
+            int count = m.group(2) == null ? 1 : Integer.parseInt(m.group(2));
+            int from = count == 0 ? start : start - 1;
+            while (pos < from) out.add(src.get(pos++));
+            k++;
+            while (k < p.size() && !p.get(k).startsWith("@@") && !p.get(k).startsWith("--- ")) {
+                String h = p.get(k++);
+                if (h.isEmpty()) continue;
+                char op = h.charAt(0);
+                String text = h.substring(1);
+                if (op == '+') {
+                    out.add(text);
+                } else if (op == ' ' || op == '-') {
+                    if (pos >= src.size() || !src.get(pos).equals(text)) {
+                        throw new IllegalArgumentException("Patch does not match at line " + (pos + 1) + ": " + text);
+                    }
+                    if (op == ' ') out.add(text);
+                    pos++;
+                }
+            }
+        }
+        while (pos < src.size()) out.add(src.get(pos++));
+        return String.join(nl, out) + (out.isEmpty() ? "" : nl);
     }
 
     /** Splits into lines without the line endings ("\r\n" and "\n" both work). */

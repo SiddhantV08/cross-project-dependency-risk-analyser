@@ -64,6 +64,9 @@ public class MainWindow extends JFrame implements AnalysisListener {
     private final JTextArea detailsArea = new JTextArea();
     private final JTextArea warningsArea = new JTextArea();
     private final GraphPanel graphPanel = new GraphPanel();
+    private final DsmPanel dsmPanel = new DsmPanel();
+    private final MonteCarloPanel monteCarloPanel = new MonteCarloPanel();
+    private final WhatIfPanel whatIfPanel = new WhatIfPanel();
     private final JTabbedPane tabs = new JTabbedPane();
     private final JLabel summaryLabel = new JLabel("Open a folder that contains pom.xml files to begin.");
     private final JComboBox<String> sampleBox = new JComboBox<>();
@@ -163,6 +166,9 @@ public class MainWindow extends JFrame implements AnalysisListener {
         tabs.addTab("Projects", projectsTab);
         tabs.addTab("Dependency graph", graphPanel);
         tabs.addTab("All risks", new JScrollPane(riskTable));
+        tabs.addTab("Matrix (DSM)", dsmPanel);
+        tabs.addTab("Blast radius simulation", monteCarloPanel);
+        tabs.addTab("What-if & fix plan", whatIfPanel);
         tabs.addTab("Warnings", new JScrollPane(warningsArea));
 
         getContentPane().setLayout(new BorderLayout());
@@ -290,6 +296,9 @@ public class MainWindow extends JFrame implements AnalysisListener {
             projectModel.setReport(report);
             riskModel.setReport(report);
             graphPanel.setReport(report);
+            dsmPanel.setReport(report);
+            monteCarloPanel.setReport(report);
+            whatIfPanel.setReport(report);
             exportButton.setEnabled(true);
             for (int i = 0; i < sampleBox.getItemCount(); i++) {
                 if (sampleBox.getItemAt(i).equals(report.getSourceName())) sampleBox.setSelectedIndex(i);

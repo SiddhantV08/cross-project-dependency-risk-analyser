@@ -28,7 +28,7 @@ public final class ImageRenderer {
     private ImageRenderer() {
     }
 
-    /** Writes the graph to {@code file} (and the libraries view to file-libraries.png). Returns the files written. */
+    /** Writes the graph to {@code file}, plus file-libraries.png, file-dsm.png and file-montecarlo.png. Returns the files written. */
     public static List<Path> render(RiskReport report, Path file) throws IOException {
         List<Path> written = new ArrayList<>();
         Path parent = file.toAbsolutePath().getParent();
@@ -38,6 +38,14 @@ public final class ImageRenderer {
         Path libs = sibling(file, "-libraries");
         write(graph(report, true, 1600, 1000, null), libs);
         written.add(libs);
+        Path dsm = sibling(file, "-dsm");
+        write(dsm(report, 0, 0, null), dsm);
+        written.add(dsm);
+        if (report.getMonteCarlo() != null) {
+            Path mc = sibling(file, "-montecarlo");
+            write(monteCarlo(report, 1300, 520), mc);
+            written.add(mc);
+        }
         return written;
     }
 
@@ -55,6 +63,40 @@ public final class ImageRenderer {
         GraphRenderer.paint(g, model, pos, v, w, h);
         title(g, report.getSourceName() + "  |  overall " + report.getOverallScore() + "/100  |  "
                 + (libraries ? "projects and libraries" : "projects"), w);
+        g.dispose();
+        return img;
+    }
+
+    /**
+     * The dependency structure matrix; {@code selected} = {row, col} to highlight, or null.
+     * w or h of 0 = size the image to the matrix (capped at 2400 x 2400).
+     */
+    public static BufferedImage dsm(RiskReport report, int w, int h, int[] selected) {
+        com.cpdra.ui.charts.DsmModel model = new com.cpdra.ui.charts.DsmModel(report);
+        if (w <= 0 || h <= 0) {
+            Graphics2D probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
+            java.awt.Dimension d = com.cpdra.ui.charts.DsmRenderer.preferredSize(model, probe);
+            probe.dispose();
+            w = Math.min(2400, d.width);
+            h = Math.min(2400, d.height + 32);
+        }
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.translate(0, 32);
+        com.cpdra.ui.charts.DsmRenderer.paint(g, model, w, h - 32, selected);
+        g.translate(0, -32);
+        title(g, report.getSourceName() + "  |  dependency structure matrix (row uses column)", w);
+        g.dispose();
+        return img;
+    }
+
+    public static BufferedImage monteCarlo(RiskReport report, int w, int h) {
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.translate(0, 32);
+        com.cpdra.ui.charts.MonteCarloChart.paint(g, report, w, h - 32);
+        g.translate(0, -32);
+        title(g, report.getSourceName() + "  |  Monte Carlo blast radius", w);
         g.dispose();
         return img;
     }

@@ -64,7 +64,6 @@ public class ProjectLoader {
 
         // Pass 1: raw models (Maven) or finished projects (other ecosystems)
         Map<String, PomModel> modelsByKey = new LinkedHashMap<>();
-        Map<Path, PomModel> modelsByPath = new LinkedHashMap<>();
         List<Project> otherProjects = new ArrayList<>();
         PomParser pomParser = new PomParser();
         for (Path file : buildFiles) {
@@ -87,7 +86,6 @@ public class ProjectLoader {
                         if (keep == existing) continue;
                     }
                     modelsByKey.put(model.getKey(), model);
-                    modelsByPath.put(file.toAbsolutePath().normalize(), model);
                 } else if (parser != null) {
                     otherProjects.add(parser.parse(file));
                 }
@@ -99,19 +97,7 @@ public class ProjectLoader {
         }
 
         // Pass 2: effective Maven projects with the full parent chain
-        ScannedLookup lookup = new ScannedLookup(modelsByKey, modelsByPath, repository);
-        EffectiveModelBuilder builder = new EffectiveModelBuilder(lookup);
-        Map<String, Project> byKey = new LinkedHashMap<>();
-        for (PomModel model : modelsByKey.values()) {
-            try {
-                byKey.put(model.getKey(), builder.build(model));
-            } catch (InvalidPomException e) {
-                warnings.add("Skipped: " + e.getMessage());
-            } catch (RuntimeException e) {
-                warnings.add("Skipped: " + model.getFile() + ": unexpected problem (" + e + ")");
-            }
-            warnings.addAll(builder.drainWarnings());
-        }
+        Map<String, Project> byKey = buildProjects(modelsByKey, repository, warnings);
         for (Project p : otherProjects) {
             if (byKey.containsKey(p.getKey())) {
                 warnings.add("Duplicate project " + p.getKey() + " in " + p.getSourceFile() + " (ignored)");
@@ -124,6 +110,37 @@ public class ProjectLoader {
         }
         lastRawModels = modelsByKey;
         return new LoadResult(new ArrayList<>(byKey.values()), warnings, modelsByKey);
+    }
+
+    /**
+     * Pass 2 on its own: effective projects from raw models. Public and static so the what-if simulator can
+     * rebuild a workspace from EDITED models (a changed parent property affects every child).
+     */
+    public static Map<String, Project> buildProjects(Map<String, PomModel> modelsByKey, PomRepository repository,
+                                                     List<String> warnings) {
+        Map<Path, PomModel> modelsByPath = new LinkedHashMap<>();
+        for (PomModel m : modelsByKey.values()) {
+            if (m.getFile() != null) modelsByPath.put(m.getFile().toAbsolutePath().normalize(), m);
+        }
+        ScannedLookup lookup = new ScannedLookup(modelsByKey, modelsByPath,
+                repository == null ? PomRepository.NONE : repository);
+        EffectiveModelBuilder builder = new EffectiveModelBuilder(lookup);
+        Map<String, Project> byKey = new LinkedHashMap<>();
+        for (PomModel model : modelsByKey.values()) {
+            try {
+                byKey.put(model.getKey(), builder.build(model));
+            } catch (InvalidPomException e) {
+                warnings.add("Skipped: " + e.getMessage());
+            } catch (RuntimeException e) {
+                warnings.add("Skipped: " + model.getFile() + ": unexpected problem (" + e + ")");
+            }
+            warnings.addAll(builder.drainWarnings());
+        }
+        return byKey;
+    }
+
+    public PomRepository getRepository() {
+        return repository;
     }
 
     private List<Path> findBuildFiles(Path folder) throws IOException {
