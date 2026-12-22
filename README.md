@@ -229,6 +229,7 @@ Deep links like `report.html#graphs` open a tab directly. A `<noscript>` summary
 JavaScript.
 
 ### PDF report
+Example: [docs/examples/sample-report.pdf](docs/examples/sample-report.pdf) (the hospital sample).
 `--pdf report.pdf` (or `--out report.pdf`, or "Export report..." in the window, where PDF is the default) writes a
 printable A4 report for people who will not run the tool: summary with the overall score and counts per severity,
 projects with the score breakdown, recommended fixes (simulated), every problem with its fix, the dependency map,
