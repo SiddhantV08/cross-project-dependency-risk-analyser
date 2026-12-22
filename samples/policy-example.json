@@ -1,0 +1,17 @@
+{
+  "_comment": "Copy to <your folder>/.cpdra-policy.json, or pass --policy samples/policy-example.json",
+  "rules": {
+    "bannedLibraries": [
+      {"library": "commons-collections:commons-collections", "below": "3.2.2", "severity": "HIGH",
+       "reason": "unsafe deserialization (CVE-2015-7501)"},
+      {"library": "log4j:log4j", "severity": "HIGH", "reason": "log4j 1.x is end of life; use log4j 2.17.2+"}
+    ],
+    "bannedLicenses": {"match": ["GPL", "AGPL"], "severity": "HIGH"},
+    "maxMajorsBehind": {"value": 1, "severity": "MEDIUM"}
+  },
+  "gates": {
+    "maxOverallScore": 60,
+    "maxProjectScore": [{"projects": "*-service", "max": 70}],
+    "maxFindings": {"CRITICAL": 0}
+  }
+}

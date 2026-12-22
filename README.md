@@ -1,15 +1,39 @@
-# Cross-Project Dependency Risk Analyser, version 2
+# Cross-Project Dependency Risk Analyser
 
-A Java 17 Swing desktop app (and headless CLI) that scans a folder of Maven projects, builds the dependency graph
-between them, and finds the risks: circular dependencies, vulnerable libraries, version conflicts, single points of
-failure, missing versions and SNAPSHOT dependencies. Each project gets a 0-100 risk score that also accounts for
-the risk it **inherits** from the projects it depends on.
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-Version 2 rebuilds the original course project (`../dependency-risk-analyser/`). It fixes its bugs and adds real
-analysis. Every behavioural difference is listed in [CHANGES.md](CHANGES.md).
+A Java 17 desktop app and CLI that scans a whole folder of Maven projects (or a `.zip`, or a GitHub link), builds
+the dependency graph **between** them, and finds the risks no single project shows: vulnerable libraries (also deep
+in the transitive tree), circular dependencies, single points of failure, version conflicts and unpinned versions.
+Every project gets an explainable 0–100 risk score that includes the risk it **inherits** from what it depends on.
+It then *simulates* fixes, ranks them by risk removed per unit of effort, and writes ready-to-apply `.patch` files.
 
-All three phases are done: correctness fixes (Phase 1), real analysis (Phase 2), and what-if simulation, fix
-planning, auto-fix patches, DSM, Monte Carlo charts and an interactive HTML report (Phase 3).
+| Dependency graph (click = blast radius) | What-if simulator + ranked fix plan |
+|---|---|
+| ![graph](docs/screenshots/gui-graph.png) | ![what-if](docs/screenshots/gui-whatif.png) |
+| **Dependency structure matrix** | **Interactive offline HTML report** |
+| ![dsm](docs/screenshots/gui-dsm.png) | ![html](docs/screenshots/html-report.png) |
+
+### Highlights
+- **Graph algorithms:** iterative Tarjan SCC and Johnson's cycle enumeration (20,000-node graphs, no stack
+  overflow), greedy feedback-arc-set for "which dependency to cut", BFS blast radius, Fruchterman–Reingold layout,
+  and a seeded Monte Carlo failure simulation.
+- **Maven semantics reimplemented from scratch:** parent chains, `${properties}`, dependencyManagement, BOM imports,
+  nearest-wins transitive mediation, scopes, exclusions, and Maven version ordering.
+- **Security data:** a verified offline CVE database, plus opt-in OSV.dev, CISA KEV (known exploited) and EPSS.
+- **Fix planning:** a Command-pattern simulator with undo/redo. Every suggested fix is simulated, and patches are
+  verified by applying them to a copy (the measured score drop equals the simulated one).
+- **CI-ready:** exit codes, `--fail-on`, baseline diffs, a policy file with quality gates, SARIF for GitHub code
+  scanning, a CycloneDX SBOM, and a GitHub Actions workflow that runs the tests and scans the samples.
+- **Optional AI:** "Explain with AI" sends one finding to Claude with your project names anonymised, and caches
+  the answer.
+- **Tested on real code:** spring-petclinic-microservices and Apache Maven (97 modules in 2.5 s).
+- **Simple stack:** Java 17 + the JDK only (Swing, java.net.http, the built-in XML parser). The only dependency
+  is JUnit 5, for tests. About 14k lines of code and 191 tests.
+
+New to the project? [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains it from scratch.
+[CHANGES.md](CHANGES.md) lists every difference from version 1 (`../dependency-risk-analyser/`), and
+[PROGRESS.md](PROGRESS.md) tracks what is done.
 
 ## Run
 
@@ -19,6 +43,7 @@ Needs a JDK 17 or newer. No other dependencies.
 sh run.sh                                                 # window (Linux/macOS/Git Bash)
 run.bat                                                   # window (Windows)
 sh run.sh --cli samples/sample3-vulnerable-hospital       # report in the terminal
+sh run.sh --cli https://github.com/spring-petclinic/spring-petclinic-microservices   # any public repo
 mvn test                                                  # tests (JUnit 5)
 ```
 
@@ -27,7 +52,7 @@ mvn test                                                  # tests (JUnit 5)
 ### Command line
 
 ```
-java -cp build/classes com.cpdra.Main --cli <folder or .zip> [options]
+java -cp build/classes com.cpdra.Main --cli <folder | .zip | GitHub link> [options]
 
   --out <file>             report; format from the extension: .html .csv .json .sarif .cdx.json
   --html/--csv/--json/--sarif/--sbom <file>
@@ -35,6 +60,8 @@ java -cp build/classes com.cpdra.Main --cli <folder or .zip> [options]
   --baseline <old.json>    compare with an earlier --json report: new / resolved / unchanged findings
   --fail-on-new            with --baseline: exit 1 only for NEW findings (at --fail-on level, default LOW)
   --ignore-file <file>     suppressions (default <folder>/.cpdra-ignore)
+  --policy <file>          policy rules + gates (default <folder>/.cpdra-policy.json); a failed gate exits 1
+  --explain <n|fingerprint> explain finding n with Claude (network; project names anonymised)
   --render-png <file.png>  draw the views without a screen: graph, <file>-libraries.png, <file>-dsm.png,
                            <file>-montecarlo.png
   --online                 OSV.dev, CISA KEV, EPSS and Maven Central (cached in ~/.cpdra/cache)
@@ -51,7 +78,7 @@ java -cp build/classes com.cpdra.Main --cli <folder or .zip> [options]
   --help
 ```
 
-Exit codes: **0** ok, **1** findings at or above `--fail-on`, **2** usage or I/O error.
+Exit codes: **0** ok, **1** findings at or above `--fail-on` or a failed policy gate, **2** usage or I/O error.
 
 ## What it finds out (and how)
 
@@ -106,6 +133,40 @@ finding's fix text, e.g. "Remove this dependency to break every loop: Credit Sco
 
 - Reports: `--sarif` for GitHub code scanning (results point at the pom line), `--sbom` for a CycloneDX 1.5 SBOM with
   vulnerabilities, and `--json` for machine-readable output.
+
+### Policy file (rules + quality gates)
+Put `.cpdra-policy.json` in the scanned folder, or pass `--policy <file>`. An example is in
+[samples/policy-example.json](samples/policy-example.json).
+- **Rules** become normal, scored findings:
+  - `bannedLibraries`: glob patterns, optionally only `below` a version, with a reason;
+  - `bannedLicenses`: e.g. GPL/AGPL (LGPL and "exception" licenses are allowed unless `allowLesser` is false);
+  - `maxMajorsBehind`: how far behind the newest release a library may be.
+- **Gates** pass or fail after scoring: `maxOverallScore`, `maxProjectScore` per project pattern (e.g. `*-service`),
+  and `maxFindings` per severity. A failed gate gives exit code 1 and appears in the GUI summary, the Insights tab,
+  and the JSON and HTML reports.
+- Mistakes in the file give warnings, never a crash.
+
+### GitHub links
+`--cli https://github.com/owner/repo`, `.../tree/<branch>/<folder>`, `git@github.com:owner/repo.git`, or any
+https link to a `.zip`. In the window, use "Open GitHub link...". The repository is downloaded as GitHub's own
+zip archive (git is not needed) and unpacked with the same protections as an uploaded zip. Temp files are deleted
+afterwards. Pasting a link is consent to that one download; the analysis itself stays offline unless `--online` is
+also given. A `GITHUB_TOKEN` environment variable, if set, is sent to api.github.com only (for private
+repositories and a higher rate limit).
+
+### Explain with AI (optional)
+In the "All risks" tab, select a finding and press **Explain with AI** (CLI: `--explain 3`). Claude
+(`claude-opus-5-5`, through the Messages API over plain `java.net.http`) answers four things: what the finding
+means, why it matters, how to fix it, and a workaround if you can't fix it yet.
+- **Privacy:** before anything is sent, your project keys and names are replaced with `internal-module-N` (whole
+  words only, so `log4j-core` stays intact). The window shows the exact text and asks once per session.
+- **Caching:** answers are cached in `~/.cpdra/cache/ai` by a hash of model + prompt, so the same question is
+  never paid for twice.
+- **Credentials:** sign in with Anthropic's CLI (`ant auth login`), or set `ANTHROPIC_API_KEY`. Usage is billed to
+  that Claude Console account.
+- **Errors:** missing credentials, rate limits, a busy API and refusals get clear messages. Server-side fallback
+  is enabled for refusals.
+- The rest of the app never needs the network or an account.
 
 ### Graph view (GUI)
 - Force-directed layout (Fruchterman-Reingold, on a background thread; separate groups are packed side by side).
@@ -239,7 +300,9 @@ com.cpdra
 ├── sim        WhatIfCommand + Commands (Command), WhatIfSimulator (undo/redo), PomEdit, FixPlanner, AutoFix,
 │              PatchGenerator, SimulationDelta
 ├── config     AnalysisConfig (immutable, Builder), AppSettings, SuppressionFile, TestScopePolicy
-├── util       Json, Xml (safe parser), Hashing, UnifiedDiff, HttpTransport
+├── policy     Policy (parsed file), PolicyRule (one more Strategy), PolicyGates
+├── ai         FindingExplainer (Claude Messages API, anonymised, cached), AiCredentials
+├── util       Json, Xml (safe parser), Hashing, UnifiedDiff, HttpTransport, ZipInput, RepoDownloader
 └── ui         MainWindow, GraphPanel, DsmPanel, MonteCarloPanel, WhatIfPanel, table models, SwingAnalysisListener
     ├── charts DsmModel, DsmRenderer, MonteCarloChart (shared by GUI, PNG)
     └── graph  GraphModel, ForceLayout (Fruchterman-Reingold), GraphRenderer (shared by GUI and PNG), ViewState
@@ -261,7 +324,7 @@ com.cpdra
 
 ## Tests
 
-174 JUnit 5 tests:
+191 JUnit 5 tests:
 - the 21 original test ideas, with expectations adapted where bugs were fixed;
 - a regression test per version-1 bug;
 - golden tests for the samples;
@@ -274,7 +337,9 @@ com.cpdra
   copy (the score must drop exactly as simulated; the samples must stay byte-for-byte unchanged);
 - layout-preserving pom edits, a diff/apply round trip, DSM, HTML self-containment and escaping, and insights
   (including a throw-away git repository), staleness from recorded metadata;
-- real-world layouts: reactor SNAPSHOTs, fixture poms in `src/`, unreadable parents, zip upload and zip slip.
+- real-world layouts: reactor SNAPSHOTs, fixture poms in `src/`, unreadable parents, zip upload and zip slip;
+- the policy file (rules, gates, bad input), GitHub links (a fake GitHub), and the AI explanation (a fake API:
+  request shape, anonymisation, caching, errors). Tests never need credentials or the network.
 
 Run with `mvn test`, or without Maven:
 
@@ -304,9 +369,9 @@ java -jar plantuml.jar -tpng -o .. docs/diagrams/src/*.puml
 |---|---|
 | Projects | scores with the own/inherited/criticality breakdown, and the selected project's details |
 | Dependency graph | force-directed graph; click = blast radius, double-click = animated ripple |
-| All risks | every finding |
+| All risks | every finding, with "Explain with AI" |
 | Matrix (DSM) | dependency structure matrix; click a cell for details |
 | Blast radius simulation | Monte Carlo histogram and most critical projects |
 | What-if & fix plan | virtual edits with undo/redo, the ranked fix plan, "Save patches..." |
-| Insights | outdated libraries, GPL/AGPL licenses, hidden git change coupling (informational) |
+| Insights | policy gate results, outdated libraries, GPL/AGPL licenses, hidden git change coupling |
 | Warnings | skipped files, unresolved libraries, network fallbacks |

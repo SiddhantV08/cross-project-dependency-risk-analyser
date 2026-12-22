@@ -70,8 +70,11 @@ public class MainWindow extends JFrame implements AnalysisListener {
     private final InsightsPanel insightsPanel = new InsightsPanel();
     private final JTabbedPane tabs = new JTabbedPane();
     private final JLabel summaryLabel = new JLabel("Open a folder that contains pom.xml files to begin.");
+    /** One plain-English sentence: how bad is it and what to do first. */
+    private final JLabel verdictLabel = new JLabel("New here? Read the \"Start here\" tab, or press \"Load sample\" to try it.");
     private final JComboBox<String> sampleBox = new JComboBox<>();
     private final JButton exportButton = new JButton("Export report...");
+    { exportButton.setToolTipText("Save the results as an interactive HTML page, CSV (Excel), JSON, SARIF or SBOM"); }
 
     private RiskReport currentReport;
 
@@ -92,9 +95,11 @@ public class MainWindow extends JFrame implements AnalysisListener {
         bar.setFloatable(false);
         JButton openButton = new JButton("Open folder or zip...");
         openButton.addActionListener(e -> chooseFolder());
+        openButton.setToolTipText("Analyse a folder (or a .zip) that contains projects with pom.xml files");
         bar.add(openButton);
         JButton linkButton = new JButton("Open GitHub link...");
         linkButton.addActionListener(e -> openLink());
+        linkButton.setToolTipText("Paste a GitHub repository address; it is downloaded and analysed");
         bar.add(linkButton);
         bar.addSeparator();
 
@@ -103,6 +108,7 @@ public class MainWindow extends JFrame implements AnalysisListener {
         sampleBox.setMaximumSize(new Dimension(260, 28));
         bar.add(sampleBox);
         JButton loadSample = new JButton("Load sample");
+        loadSample.setToolTipText("Analyse one of the built-in example systems");
         loadSample.addActionListener(e -> {
             Object s = sampleBox.getSelectedItem();
             if (s != null) startAnalysis(findSamplesFolder().resolve(s.toString()));
@@ -119,15 +125,20 @@ public class MainWindow extends JFrame implements AnalysisListener {
         JCheckBox online = new JCheckBox("Online (OSV.dev, Maven Central)");
         online.setSelected(com.cpdra.config.AppSettings.getInstance().isOnline());
         online.setToolTipText("Look up vulnerabilities on OSV.dev and missing poms on Maven Central. Off = fully offline.");
+        online.setToolTipText("Use the internet for the newest security and version data (off = fully offline)");
         online.addActionListener(e -> com.cpdra.config.AppSettings.getInstance().setOnline(online.isSelected()));
         bar.add(online);
 
         // Summary strip
-        JPanel summary = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 8));
+        JPanel summary = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
+        summary.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
         summary.setBackground(UiColors.HEADER);
         summaryLabel.setForeground(Color.WHITE);
         summaryLabel.setFont(summaryLabel.getFont().deriveFont(Font.BOLD, 14f));
         summary.add(summaryLabel);
+        verdictLabel.setForeground(new Color(0xDDE6F2));
+        verdictLabel.setFont(verdictLabel.getFont().deriveFont(Font.PLAIN, 13f));
+        summary.add(verdictLabel);
 
         JPanel top = new JPanel(new BorderLayout());
         top.add(bar, BorderLayout.NORTH);
@@ -167,18 +178,27 @@ public class MainWindow extends JFrame implements AnalysisListener {
         warningsArea.setEditable(false);
         warningsArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
 
-        tabs.addTab("Projects", projectsTab);
-        tabs.addTab("Dependency graph", graphPanel);
-        tabs.addTab("All risks", risksTab());
-        tabs.addTab("Matrix (DSM)", dsmPanel);
-        tabs.addTab("Blast radius simulation", monteCarloPanel);
-        tabs.addTab("What-if & fix plan", whatIfPanel);
-        tabs.addTab("Insights", insightsPanel);
-        tabs.addTab("Warnings", new JScrollPane(warningsArea));
+        // Every tab gets a plain-English banner: what it shows and what to do with it (see UiHelp)
+        tabs.addTab("Start here", UiHelp.startHere(() -> {
+            sampleBox.setSelectedItem("sample3-vulnerable-hospital");
+            startAnalysis(findSamplesFolder().resolve("sample3-vulnerable-hospital"));
+        }));
+        addExplainedTab("Projects", UiHelp.PROJECTS, projectsTab);
+        addExplainedTab("Dependency map", UiHelp.GRAPH, graphPanel);
+        addExplainedTab("All problems", UiHelp.PROBLEMS, risksTab());
+        addExplainedTab("Matrix", UiHelp.MATRIX, dsmPanel);
+        addExplainedTab("Failure simulation", UiHelp.SIMULATION, monteCarloPanel);
+        addExplainedTab("Fix it (what-if)", UiHelp.WHAT_IF, whatIfPanel);
+        addExplainedTab("Extra checks", UiHelp.EXTRA, insightsPanel);
+        addExplainedTab("Warnings", UiHelp.WARNINGS, new JScrollPane(warningsArea));
 
         getContentPane().setLayout(new BorderLayout());
         getContentPane().add(top, BorderLayout.NORTH);
         getContentPane().add(tabs, BorderLayout.CENTER);
+    }
+
+    private void addExplainedTab(String title, UiHelp.Tab help, Component content) {
+        tabs.addTab(title, null, UiHelp.explained(help, content), help.tooltip());
     }
 
     /** Colours a table row by its level/severity column. */
@@ -359,6 +379,7 @@ public class MainWindow extends JFrame implements AnalysisListener {
     public void onAnalysisFinished(RiskReport report) {
         {
             currentReport = report;
+            if (tabs.getSelectedIndex() == 0) tabs.setSelectedIndex(1);   // from "Start here" to the results
             projectModel.setReport(report);
             riskModel.setReport(report);
             graphPanel.setReport(report);
@@ -377,6 +398,8 @@ public class MainWindow extends JFrame implements AnalysisListener {
                     report.getSourceName(), report.getScores().size(), report.getOverallScore(),
                     c.get(Severity.CRITICAL), c.get(Severity.HIGH), c.get(Severity.MEDIUM), c.get(Severity.LOW))
                     + policySummary(report));
+            summaryLabel.setToolTipText(UiHelp.verdict(report));
+            verdictLabel.setText(UiHelp.verdict(report));
 
             java.util.List<String> all = new java.util.ArrayList<>(policyWarnings);
             all.addAll(report.getWarnings());

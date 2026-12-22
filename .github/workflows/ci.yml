@@ -1,0 +1,43 @@
+# Builds and tests on every push and pull request, then scans the bundled samples with the analyser itself
+# and publishes the reports. No secrets are needed.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Unit, regression and golden tests
+        run: mvn -B -q test
+
+      - name: The javac-only path still works
+        run: sh run.sh --cli samples/sample1-healthy-shop --fail-on LOW
+
+      - name: Scan the samples (dogfooding)
+        run: |
+          mkdir -p reports
+          for s in sample2-circular-banking sample3-vulnerable-hospital sample4-college-erp; do
+            java -cp build/classes com.cpdra.Main --cli samples/$s --no-m2 --quiet \
+              --html reports/$s.html --sarif reports/$s.sarif --json reports/$s.json
+          done
+          java -cp build/classes com.cpdra.Main --cli samples/sample5-transitive-shop --repo samples/mock-repo \
+            --no-m2 --quiet --html reports/sample5.html --sbom reports/sample5.cdx.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: risk-reports
+          path: reports/
