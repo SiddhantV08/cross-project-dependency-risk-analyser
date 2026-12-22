@@ -45,7 +45,7 @@ class InsightsPanel extends JPanel {
             protected void done() {
                 if (isCancelled()) return;
                 try {
-                    text.setText(format(get()));
+                    text.setText(gates(report) + format(get()));
                 } catch (Exception e) {
                     text.setText("Could not compute insights: " + e);
                 }
@@ -53,6 +53,17 @@ class InsightsPanel extends JPanel {
             }
         };
         running.execute();
+    }
+
+    /** Policy gate results first: they are what decides pass/fail. */
+    static String gates(RiskReport report) {
+        if (report.getPolicyGates().isEmpty()) return "";
+        StringBuilder t = new StringBuilder("POLICY GATES (from .cpdra-policy.json)\n");
+        for (Map<String, Object> g : report.getPolicyGates()) {
+            t.append(Boolean.TRUE.equals(g.get("passed")) ? "  PASS  " : "  FAIL  ").append(g.get("gate"))
+             .append(" - ").append(g.get("detail")).append('\n');
+        }
+        return t.append('\n').toString();
     }
 
     @SuppressWarnings("unchecked")

@@ -93,6 +93,9 @@ public class MainWindow extends JFrame implements AnalysisListener {
         JButton openButton = new JButton("Open folder or zip...");
         openButton.addActionListener(e -> chooseFolder());
         bar.add(openButton);
+        JButton linkButton = new JButton("Open GitHub link...");
+        linkButton.addActionListener(e -> openLink());
+        bar.add(linkButton);
         bar.addSeparator();
 
         bar.add(new JLabel(" Sample: "));
@@ -224,11 +227,49 @@ public class MainWindow extends JFrame implements AnalysisListener {
         }
     }
 
+    /** Asks for a GitHub (or https .zip) link, downloads it in the background, then analyses it. */
+    private void openLink() {
+        String link = javax.swing.JOptionPane.showInputDialog(this,
+                "GitHub repository link, e.g. https://github.com/owner/repo\n"
+                        + "(or .../tree/branch/folder, or an https link to a .zip)", "Open GitHub link",
+                javax.swing.JOptionPane.QUESTION_MESSAGE);
+        if (link == null || link.isBlank()) return;
+        com.cpdra.util.RepoDownloader.Target target;
+        try {
+            target = com.cpdra.util.RepoDownloader.parse(link);
+        } catch (IllegalArgumentException e) {
+            javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Open GitHub link",
+                    javax.swing.JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        summaryLabel.setText("Downloading " + target.displayName() + " ...");
+        new SwingWorker<com.cpdra.util.RepoDownloader.Fetched, Void>() {
+            @Override
+            protected com.cpdra.util.RepoDownloader.Fetched doInBackground() throws Exception {
+                return com.cpdra.util.RepoDownloader.fetch(target, new com.cpdra.util.JdkHttpTransport());
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    com.cpdra.util.RepoDownloader.Fetched f = get();
+                    Runtime.getRuntime().addShutdownHook(new Thread(() -> com.cpdra.util.ZipInput.deleteQuietly(f.cleanup())));
+                    startAnalysis(f.folder());
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    summaryLabel.setText("Download failed");
+                    javax.swing.JOptionPane.showMessageDialog(MainWindow.this, cause.getMessage(), "Open GitHub link",
+                            javax.swing.JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
     /** Runs the analysis in the background so the window does not freeze. */
     public void startAnalysis(Path folder) {
         summaryLabel.setText("Analysing " + folder.getFileName() + " ...");
         // A fresh analyser with an immutable snapshot of the current settings for every run
-        RiskAnalyzer analyzer = RiskAnalyzer.withDefaultRules(com.cpdra.config.AppSettings.getInstance().toAnalysisConfig());
+        RiskAnalyzer analyzer = RiskAnalyzer.withDefaultRules(configFor(folder));
         analyzer.addListener(edtListener);
         new SwingWorker<RiskReport, Void>() {
             @Override
@@ -240,9 +281,19 @@ public class MainWindow extends JFrame implements AnalysisListener {
 
     /** Same as startAnalysis but waits for the result. Used by tests and screenshots. */
     public RiskReport analyseNow(Path folder) {
-        return RiskAnalyzer.withDefaultRules(com.cpdra.config.AppSettings.getInstance().toAnalysisConfig())
-                .analyzeFolder(folder);
+        return RiskAnalyzer.withDefaultRules(configFor(folder)).analyzeFolder(folder);
     }
+
+    /** Current settings plus the folder's own policy file (.cpdra-policy.json), if it has one. */
+    private com.cpdra.config.AnalysisConfig configFor(Path folder) {
+        java.util.List<String> problems = new java.util.ArrayList<>();
+        com.cpdra.policy.Policy policy = com.cpdra.policy.Policy.load(
+                folder.resolve(com.cpdra.policy.Policy.DEFAULT_NAME), problems);
+        policyWarnings = java.util.List.copyOf(problems);
+        return com.cpdra.config.AppSettings.getInstance().toAnalysisConfig().toBuilder().policy(policy).build();
+    }
+
+    private volatile java.util.List<String> policyWarnings = java.util.List.of();
 
     public void selectTab(int index) {
         tabs.setSelectedIndex(index);
@@ -324,11 +375,14 @@ public class MainWindow extends JFrame implements AnalysisListener {
             summaryLabel.setText(String.format(
                     "%s  |  %d projects  |  overall score %d/100  |  critical %d   high %d   medium %d   low %d",
                     report.getSourceName(), report.getScores().size(), report.getOverallScore(),
-                    c.get(Severity.CRITICAL), c.get(Severity.HIGH), c.get(Severity.MEDIUM), c.get(Severity.LOW)));
+                    c.get(Severity.CRITICAL), c.get(Severity.HIGH), c.get(Severity.MEDIUM), c.get(Severity.LOW))
+                    + policySummary(report));
 
-            warningsArea.setText(report.getWarnings().isEmpty()
+            java.util.List<String> all = new java.util.ArrayList<>(policyWarnings);
+            all.addAll(report.getWarnings());
+            warningsArea.setText(all.isEmpty()
                     ? "No warnings. Every pom.xml was read successfully."
-                    : String.join("\n", report.getWarnings()));
+                    : String.join("\n", all));
             if (projectModel.getRowCount() > 0) projectTable.setRowSelectionInterval(0, 0);
         }
     }
@@ -360,5 +414,14 @@ public class MainWindow extends JFrame implements AnalysisListener {
             // no samples folder: the box just stays empty
         }
         for (String n : names) sampleBox.addItem(n);
+    }
+
+    /** "  |  policy: 1 of 3 gates failed" (see the Insights tab), or nothing without a policy. */
+    static String policySummary(RiskReport report) {
+        java.util.List<Map<String, Object>> gates = report.getPolicyGates();
+        if (gates.isEmpty()) return "";
+        long failed = gates.stream().filter(g -> Boolean.FALSE.equals(g.get("passed"))).count();
+        return failed == 0 ? "  |  policy: all " + gates.size() + " gates passed"
+                : "  |  policy: " + failed + " of " + gates.size() + " gates FAILED";
     }
 }

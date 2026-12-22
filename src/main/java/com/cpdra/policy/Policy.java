@@ -139,7 +139,9 @@ public final class Policy {
                 continue;
             }
             String belowText = Json.str(m, "below");
-            Version below = belowText == null ? null : Version.parseOrNull(belowText);
+            // a version starts with a digit ("3.2.2"); anything else is a typo, not a bound
+            Version below = belowText == null || !belowText.trim().matches("\\d[\\w.+-]*") ? null
+                    : Version.parseOrNull(belowText.trim());
             if (belowText != null && below == null) {
                 warnings.add("Policy " + name + ": \"below\": \"" + belowText + "\" is not a version; entry ignored");
                 continue;

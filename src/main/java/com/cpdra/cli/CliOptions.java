@@ -24,7 +24,7 @@ public final class CliOptions {
     }
 
     public static final String USAGE = String.join("\n",
-            "Usage: java -cp build/classes com.cpdra.Main --cli <folder or .zip> [options]",
+            "Usage: java -cp build/classes com.cpdra.Main --cli <folder | .zip | GitHub link> [options]",
             "",
             "Reports (any number; the format can also come from --out's file name):",
             "  --out <file>              .html .csv .json .sarif .cdx.json (picked by extension)",
@@ -58,6 +58,7 @@ public final class CliOptions {
             "Exit codes: 0 = ok, 1 = findings at/above --fail-on (or new ones with --fail-on-new), 2 = usage or I/O error.");
 
     Path folder;
+    String link;                       // a GitHub or https .zip link instead of a folder
     final List<Path> outputs = new ArrayList<>();
     final List<String[]> typedOutputs = new ArrayList<>(); // {format, path}
     Path renderPng;
@@ -130,11 +131,13 @@ public final class CliOptions {
                 case "--quiet": case "-q": o.quiet = true; break;
                 default:
                     if (a.startsWith("-")) throw new UsageException("unknown option " + a);
-                    if (o.folder != null) throw new UsageException("only one folder can be analysed (got " + o.folder + " and " + a + ")");
-                    o.folder = Paths.get(a);
+                    if (o.folder != null || o.link != null) throw new UsageException("only one folder can be analysed (got "
+                            + (o.link != null ? o.link : o.folder) + " and " + a + ")");
+                    if (com.cpdra.util.RepoDownloader.isLink(a)) o.link = a;
+                    else o.folder = Paths.get(a);
             }
         }
-        if (!o.help && o.folder == null) throw new UsageException("no folder given");
+        if (!o.help && o.folder == null && o.link == null) throw new UsageException("no folder given");
         if (o.failOnNew && o.baseline == null) throw new UsageException("--fail-on-new needs --baseline <old.json>");
         return o;
     }

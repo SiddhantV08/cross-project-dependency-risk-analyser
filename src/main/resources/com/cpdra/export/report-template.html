@@ -102,6 +102,7 @@
     <h2>How the score is calculated</h2>
     <pre class="formula" id="formula"></pre>
     <h2>Loops</h2><div id="loops"></div>
+    <h2>Policy gates <span class="small">(.cpdra-policy.json)</span></h2><div id="gates" class="small">No policy file.</div>
     <h2>Insights <span class="small">(informational, not scored; --insights)</span></h2><div id="insights" class="small">Not computed.</div>
     <h2>Baseline comparison</h2><div id="baseline" class="small">No baseline was given (--baseline old.json).</div>
   </section>
@@ -488,6 +489,16 @@
     card.appendChild(el("div", null, "Suggested cut: " + c.suggestedCuts.map(function (x) { var p = x.split("->"); return name(p[0]) + " → " + name(p[1]); }).join(", ")));
     $("loops").appendChild(card);
   });
+  if (D.policyGates && D.policyGates.length) {
+    var gb = $("gates");
+    gb.textContent = "";
+    D.policyGates.forEach(function (g) {
+      var row = el("div", null, "");
+      row.appendChild(el("b", null, g.passed ? "PASS " : "FAIL "));
+      row.appendChild(document.createTextNode(g.gate + " \u2014 " + g.detail));
+      gb.appendChild(row);
+    });
+  }
   if (D.baselineComparison) {
     var b = D.baselineComparison, box = $("baseline");
     box.textContent = "";

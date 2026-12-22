@@ -38,6 +38,13 @@ public final class CliRunner {
     private final PrintStream err;
 
     private final List<String> policyWarnings = new ArrayList<>();
+    /** Network for downloading a linked repository (tests replace it). */
+    private com.cpdra.util.HttpTransport transport = new com.cpdra.util.JdkHttpTransport();
+
+    public CliRunner withTransport(com.cpdra.util.HttpTransport t) {
+        this.transport = t;
+        return this;
+    }
 
     public CliRunner(PrintStream out, PrintStream err) {
         this.out = out;
@@ -58,7 +65,18 @@ public final class CliRunner {
             return OK;
         }
         Path extracted = null;
-        if (com.cpdra.util.ZipInput.isZip(o.folder)) {
+        if (o.link != null) {
+            try {
+                com.cpdra.util.RepoDownloader.Target target = com.cpdra.util.RepoDownloader.parse(o.link);
+                if (!o.quiet) err.println("Downloading " + target.displayName() + " ...");
+                com.cpdra.util.RepoDownloader.Fetched f = com.cpdra.util.RepoDownloader.fetch(target, transport);
+                extracted = f.cleanup();
+                o.folder = f.folder();
+            } catch (IllegalArgumentException | IOException e) {
+                err.println("Error: could not get " + o.link + ": " + e.getMessage());
+                return ERROR;
+            }
+        } else if (com.cpdra.util.ZipInput.isZip(o.folder)) {
             try {
                 extracted = com.cpdra.util.ZipInput.extract(o.folder);   // only build files are unpacked
             } catch (IOException e) {
