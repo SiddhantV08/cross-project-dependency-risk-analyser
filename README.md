@@ -31,11 +31,10 @@ It then *simulates* fixes, ranks them by risk removed per unit of effort, and wr
 - **Simple stack:** Java 17 + the JDK only (Swing, java.net.http, the built-in XML parser). The only dependency
   is JUnit 5, for tests. About 14k lines of code and 197 tests.
 
-**New to all this?** Start with [docs/BEGINNERS-GUIDE.md](docs/BEGINNERS-GUIDE.md) (no jargon: what it is for and
+**Getting started:** read [docs/BEGINNERS-GUIDE.md](docs/BEGINNERS-GUIDE.md) (no jargon: what it is for and
 how to use it). **Technical details** (architecture, algorithms, maths, patterns, testing) are in
 [docs/TECHNICAL-GUIDE.md](docs/TECHNICAL-GUIDE.md).
-[CHANGES.md](CHANGES.md) lists every difference from version 1 (`../dependency-risk-analyser/`), and
-[PROGRESS.md](PROGRESS.md) tracks what is done.
+[CHANGES.md](CHANGES.md) lists every behavioural difference from the original implementation (version 1).
 
 ## Run
 

@@ -1,6 +1,6 @@
 # Changes compared with version 1
 
-Version 1 is the original course project in `../dependency-risk-analyser/` (left unchanged).
+Version 1 is the original implementation of this project (not included in this repository).
 This file lists every behaviour that is different in version 2, and why.
 Sections are added per phase.
 
@@ -154,7 +154,7 @@ Sample scores are unchanged (golden tests).
 | GitHub / https .zip links | CLI argument or "Open GitHub link...". Downloaded as GitHub's zipball, only build files unpacked, temp files removed; optional `GITHUB_TOKEN` (sent to api.github.com only) |
 | Explain with AI | optional, `--explain <n>` or a GUI button: Claude (`claude-opus-5-5`) over plain HTTP, project names anonymised, the text is shown before sending, answers cached. Credentials: `ant auth login` or `ANTHROPIC_API_KEY` |
 | UI for beginners | "Start here" tab, plain tab names (Dependency map, All problems, Fix it...), a "What you see / What to do" banner per tab, tooltips, a one-sentence verdict |
-| Docs | `docs/BEGINNERS-GUIDE.md` (no jargon) and `docs/TECHNICAL-GUIDE.md` (replaces HOW-IT-WORKS.md); screenshots in `docs/screenshots/`; `PROGRESS.md` |
+| Docs | `docs/BEGINNERS-GUIDE.md` (no jargon) and `docs/TECHNICAL-GUIDE.md`; screenshots in `docs/screenshots/` |
 | CI | `.github/workflows/ci.yml`: Maven tests, the javac-only path, and scanning the samples with SARIF/HTML/SBOM artifacts |
 | HTTP layer | `HttpTransport` gained `download` (streamed, size-capped) and `post` with headers and status |
 
