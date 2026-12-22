@@ -87,7 +87,7 @@ The window opens on the **Start here** tab.
 ### Try the example
 Press **"Try it now with the example hospital system"**. The dark bar at the top now shows the overall score and
 one sentence telling you what to do, for example:
-*"HIGH risk: 11 serious problem(s). Worst project: Patient Service (100/100). Go to "Fix it (what-if)"..."*
+*"HIGH risk: 11 serious problem(s). Worst project: Patient Service (100/100). Go to "Fix it" and press "Find the best fixes"."*
 
 ### Look around
 Every tab starts with a blue box: **What you see** and **What to do**. You can also hover over a tab name.
@@ -97,19 +97,25 @@ Every tab starts with a blue box: **What you see** and **What to do**. You can a
 | **Projects** | see every project's score, worst first; click one to see why |
 | **Dependency map** | see the picture; click a project to see what breaks if it breaks |
 | **All problems** | read every problem and its fix; **Explain** gives a plain-English explanation |
-| **Matrix** | the same map as a grid (handy for very big systems) |
+| **Matrix** | the same map as a grid (handy for very big systems); the panel on the right explains how to read it |
 | **Failure simulation** | see which projects do the most damage when they fail |
-| **Fix it (what-if)** | try fixes safely and get a ranked fix plan |
+| **Fix it** | try fixes safely: the app finds the best fixes and shows the score before and after |
 | **Extra checks** | outdated libraries, license risks, your team's own rules |
 | **Warnings** | files that couldn't be read |
 
 ![Projects](screenshots/gui-projects.png)
 
 ### Fix things
-Go to **Fix it (what-if)** and press **Compute fix plan**. The app tries every sensible fix, measures how much each
-one lowers the score, and sorts them by "most risk removed for the least work". Press **Apply whole plan** to see
-the score after all fixes (89 → 8 for the hospital example), and **Save patches...** to write the changes as files
-a developer can review and apply.
+Go to **Fix it**. It works in three numbered steps:
+1. **Find the best fixes.** The app tries every sensible fix *in a simulation*, measures how much each one lowers
+   the score, and lists them with the most risk removed for the least work first. Press **Try all fixes** (or select
+   one and press **Try the selected fix**).
+2. **See the effect.** The big boxes at the top show the score before and after (89 HIGH → 8 LOW for the hospital
+   example). Below, each project's score before and after, and the list of problems that disappear.
+3. **Save the changes as patch files.** These are small files describing the exact edits, which a developer
+   reviews and applies. Your own files are never changed.
+
+**Undo**, **Redo** and **Start over** work like in a text editor, because nothing real has changed yet.
 
 ![Fix it](screenshots/gui-whatif.png)
 
@@ -121,8 +127,11 @@ a developer can review and apply.
   works offline with the built-in data.
 
 ### Save a report
-**Export report...** saves an interactive web page (`.html`) you can send to anyone. It works offline in any
-browser, with no installation. You can also save CSV (for Excel) and other formats.
+**Export report...** saves the results as:
+- **PDF** (the default): a printable report to email or hand in, with the scores, the recommended fixes, every
+  problem and the pictures;
+- **web page** (`.html`): interactive (sort, filter, click the map), works offline in any browser;
+- **CSV** for Excel, or **JSON** for other programs.
 
 ## 6. Questions people ask
 

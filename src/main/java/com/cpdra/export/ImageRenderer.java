@@ -51,6 +51,11 @@ public final class ImageRenderer {
 
     /** The graph view as an image; {@code selected} highlights a node's blast radius like a click does. */
     public static BufferedImage graph(RiskReport report, boolean libraries, int w, int h, String selected) {
+        return graph(report, libraries, w, h, selected, 1);
+    }
+
+    /** The same, drawn {@code scale} times larger (sharp when printed). */
+    public static BufferedImage graph(RiskReport report, boolean libraries, int w, int h, String selected, int scale) {
         GraphModel model = GraphModel.from(report, libraries);
         Map<String, Point2D.Double> pos = ForceLayout.layout(model, 42, () -> false);
         double[] fit = GraphRenderer.fit(pos, w, h - 40);
@@ -58,8 +63,9 @@ public final class ImageRenderer {
         if (selected != null && model.node(selected) != null) {
             v = v.withSelection(selected, model.dependentsOf(selected), model.dependenciesOf(selected));
         }
-        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        BufferedImage img = new BufferedImage(w * scale, h * scale, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
+        g.scale(scale, scale);
         GraphRenderer.paint(g, model, pos, v, w, h);
         title(g, report.getSourceName() + "  |  overall " + report.getOverallScore() + "/100  |  "
                 + (libraries ? "projects and libraries" : "projects"), w);
@@ -72,6 +78,10 @@ public final class ImageRenderer {
      * w or h of 0 = size the image to the matrix (capped at 2400 x 2400).
      */
     public static BufferedImage dsm(RiskReport report, int w, int h, int[] selected) {
+        return dsm(report, w, h, selected, 1);
+    }
+
+    public static BufferedImage dsm(RiskReport report, int w, int h, int[] selected, int scale) {
         com.cpdra.ui.charts.DsmModel model = new com.cpdra.ui.charts.DsmModel(report);
         if (w <= 0 || h <= 0) {
             Graphics2D probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
@@ -80,8 +90,9 @@ public final class ImageRenderer {
             w = Math.min(2400, d.width);
             h = Math.min(2400, d.height + 32);
         }
-        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        BufferedImage img = new BufferedImage(w * scale, h * scale, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
+        g.scale(scale, scale);
         g.translate(0, 32);
         com.cpdra.ui.charts.DsmRenderer.paint(g, model, w, h - 32, selected);
         g.translate(0, -32);
@@ -91,8 +102,13 @@ public final class ImageRenderer {
     }
 
     public static BufferedImage monteCarlo(RiskReport report, int w, int h) {
-        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        return monteCarlo(report, w, h, 1);
+    }
+
+    public static BufferedImage monteCarlo(RiskReport report, int w, int h, int scale) {
+        BufferedImage img = new BufferedImage(w * scale, h * scale, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
+        g.scale(scale, scale);
         g.translate(0, 32);
         com.cpdra.ui.charts.MonteCarloChart.paint(g, report, w, h - 32);
         g.translate(0, -32);

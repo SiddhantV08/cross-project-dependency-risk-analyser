@@ -188,13 +188,34 @@ public class MainWindow extends JFrame implements AnalysisListener {
         addExplainedTab("All problems", UiHelp.PROBLEMS, risksTab());
         addExplainedTab("Matrix", UiHelp.MATRIX, dsmPanel);
         addExplainedTab("Failure simulation", UiHelp.SIMULATION, monteCarloPanel);
-        addExplainedTab("Fix it (what-if)", UiHelp.WHAT_IF, whatIfPanel);
+        addExplainedTab("Fix it", UiHelp.WHAT_IF, whatIfPanel);
         addExplainedTab("Extra checks", UiHelp.EXTRA, insightsPanel);
         addExplainedTab("Warnings", UiHelp.WARNINGS, new JScrollPane(warningsArea));
 
         getContentPane().setLayout(new BorderLayout());
         getContentPane().add(top, BorderLayout.NORTH);
         getContentPane().add(tabs, BorderLayout.CENTER);
+    }
+
+    /**
+     * Native look of the operating system, with fonts of at least 13 pt (the Windows default of 11 pt is hard
+     * to read on today's screens). Call once, before the first window is created.
+     */
+    public static void useNativeLook() {
+        try {
+            javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception ignored) {
+            return;   // the default look is fine
+        }
+        boolean segoe = java.util.Arrays.asList(java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getAvailableFontFamilyNames()).contains("Segoe UI");
+        javax.swing.UIDefaults defaults = javax.swing.UIManager.getLookAndFeelDefaults();
+        for (Object key : java.util.Collections.list(defaults.keys())) {
+            if (defaults.get(key) instanceof javax.swing.plaf.FontUIResource f) {
+                String family = segoe && !f.getFamily().toLowerCase().contains("mono") ? "Segoe UI" : f.getFamily();
+                defaults.put(key, new javax.swing.plaf.FontUIResource(family, f.getStyle(), Math.max(13, f.getSize())));
+            }
+        }
     }
 
     private void addExplainedTab(String title, UiHelp.Tab help, Component content) {
@@ -319,22 +340,66 @@ public class MainWindow extends JFrame implements AnalysisListener {
         tabs.setSelectedIndex(index);
     }
 
+    private String summaryText(RiskReport report) {
+        Map<Severity, Integer> c = report.countBySeverity();
+        return String.format("%s  |  %d projects  |  overall score %d/100  |  critical %d   high %d   medium %d   low %d",
+                report.getSourceName(), report.getScores().size(), report.getOverallScore(),
+                c.get(Severity.CRITICAL), c.get(Severity.HIGH), c.get(Severity.MEDIUM), c.get(Severity.LOW))
+                + policySummary(report);
+    }
+
     private void exportReport() {
         if (currentReport == null) return;
+        RiskReport report = currentReport;
         JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File("dependency-risk-report.html"));
-        chooser.addChoosableFileFilter(new FileNameExtensionFilter("Web page (*.html)", "html"));
-        chooser.addChoosableFileFilter(new FileNameExtensionFilter("CSV spreadsheet (*.csv)", "csv"));
+        chooser.setDialogTitle("Save the report");
+        chooser.setAcceptAllFileFilterUsed(false);
+        FileNameExtensionFilter pdf = new FileNameExtensionFilter("PDF document, for printing and sharing (*.pdf)", "pdf");
+        FileNameExtensionFilter html = new FileNameExtensionFilter("Interactive web page (*.html)", "html");
+        FileNameExtensionFilter csv = new FileNameExtensionFilter("Spreadsheet for Excel (*.csv)", "csv");
+        FileNameExtensionFilter json = new FileNameExtensionFilter("JSON, for other programs (*.json)", "json");
+        for (FileNameExtensionFilter f : new FileNameExtensionFilter[]{pdf, html, csv, json}) chooser.addChoosableFileFilter(f);
+        chooser.setFileFilter(pdf);
+        chooser.setSelectedFile(new File("dependency-risk-report.pdf"));
+        chooser.addPropertyChangeListener(JFileChooser.FILE_FILTER_CHANGED_PROPERTY, e -> {
+            if (e.getNewValue() instanceof FileNameExtensionFilter f) {
+                chooser.setSelectedFile(new File("dependency-risk-report." + f.getExtensions()[0]));
+            }
+        });
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
 
-        Path file = chooser.getSelectedFile().toPath();
-        try {
-            ReportExporter.forFile(file).export(currentReport, file);
-            JOptionPane.showMessageDialog(this, "Report saved to\n" + file);
-        } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "Could not save: " + ex.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
-        }
+        File chosen = chooser.getSelectedFile();
+        String ext = ((FileNameExtensionFilter) chooser.getFileFilter()).getExtensions()[0];
+        if (!chosen.getName().toLowerCase().endsWith("." + ext)) chosen = new File(chosen.getPath() + "." + ext);
+        Path file = chosen.toPath();
+        summaryLabel.setText("Saving the report ...");
+        setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        // a PDF with pictures and a simulated fix plan takes a moment: do it off the GUI thread
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                ReportExporter.forFile(file).export(report, file);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                setCursor(null);
+                summaryLabel.setText(summaryText(report));
+                try {
+                    get();
+                    int open = JOptionPane.showConfirmDialog(MainWindow.this, "Report saved to\n" + file + "\n\nOpen it now?",
+                            "Report saved", JOptionPane.YES_NO_OPTION);
+                    if (open == JOptionPane.YES_OPTION && java.awt.Desktop.isDesktopSupported()) {
+                        java.awt.Desktop.getDesktop().open(file.toFile());
+                    }
+                } catch (Exception ex) {
+                    Throwable c = ex.getCause() != null ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(MainWindow.this, "Could not save: " + c.getMessage(),
+                            "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     private void showDetails(ProjectScore s) {
@@ -392,12 +457,7 @@ public class MainWindow extends JFrame implements AnalysisListener {
                 if (sampleBox.getItemAt(i).equals(report.getSourceName())) sampleBox.setSelectedIndex(i);
             }
 
-            Map<Severity, Integer> c = report.countBySeverity();
-            summaryLabel.setText(String.format(
-                    "%s  |  %d projects  |  overall score %d/100  |  critical %d   high %d   medium %d   low %d",
-                    report.getSourceName(), report.getScores().size(), report.getOverallScore(),
-                    c.get(Severity.CRITICAL), c.get(Severity.HIGH), c.get(Severity.MEDIUM), c.get(Severity.LOW))
-                    + policySummary(report));
+            summaryLabel.setText(summaryText(report));
             summaryLabel.setToolTipText(UiHelp.verdict(report));
             verdictLabel.setText(UiHelp.verdict(report));
 

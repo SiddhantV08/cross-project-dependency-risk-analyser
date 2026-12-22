@@ -23,13 +23,15 @@ It then *simulates* fixes, ranks them by risk removed per unit of effort, and wr
 - **Security data:** a verified offline CVE database, plus opt-in OSV.dev, CISA KEV (known exploited) and EPSS.
 - **Fix planning:** a Command-pattern simulator with undo/redo. Every suggested fix is simulated, and patches are
   verified by applying them to a copy (the measured score drop equals the simulated one).
+- **Reports for every audience:** a printable PDF (from a PDF writer built from the specification, no library),
+  an interactive offline HTML page, CSV, JSON, SARIF and a CycloneDX SBOM.
 - **CI-ready:** exit codes, `--fail-on`, baseline diffs, a policy file with quality gates, SARIF for GitHub code
   scanning, a CycloneDX SBOM, and a GitHub Actions workflow that runs the tests and scans the samples.
 - **Explain any finding:** a built-in plain-English explanation that always works, or optionally an AI model
   (free Google Gemini, local Ollama, or Claude), with your project names anonymised.
 - **Tested on real code:** spring-petclinic-microservices and Apache Maven (97 modules in 2.5 s).
 - **Simple stack:** Java 17 + the JDK only (Swing, java.net.http, the built-in XML parser). The only dependency
-  is JUnit 5, for tests. About 14k lines of code and 197 tests.
+  is JUnit 5, for tests. About 15k lines of code and 201 tests.
 
 **Getting started:** read [docs/BEGINNERS-GUIDE.md](docs/BEGINNERS-GUIDE.md) (no jargon: what it is for and
 how to use it). **Technical details** (architecture, algorithms, maths, patterns, testing) are in
@@ -55,8 +57,8 @@ mvn test                                                  # tests (JUnit 5)
 ```
 java -cp build/classes com.cpdra.Main --cli <folder | .zip | GitHub link> [options]
 
-  --out <file>             report; format from the extension: .html .csv .json .sarif .cdx.json
-  --html/--csv/--json/--sarif/--sbom <file>
+  --out <file>             report; format from the extension: .html .pdf .csv .json .sarif .cdx.json
+  --html/--pdf/--csv/--json/--sarif/--sbom <file>
   --fail-on <severity>     exit 1 if any finding is LOW|MEDIUM|HIGH|CRITICAL or worse
   --baseline <old.json>    compare with an earlier --json report: new / resolved / unchanged findings
   --fail-on-new            with --baseline: exit 1 only for NEW findings (at --fail-on level, default LOW)
@@ -184,7 +186,11 @@ setting ("AI settings..." or `--ai`). Automatic mode picks the first one that is
 - Search box, severity filter, libraries on/off, tooltips with the score breakdown and metrics, loop edges in red.
 
 ### What-if simulator, fix plan and auto-fix patches
-The **What-if & fix plan** tab (and `--fix-plan` / `--patches`) works on virtual copies of your poms:
+The **Fix it** tab (and `--fix-plan` / `--patches`) works on virtual copies of your poms. In the window it is laid
+out as three steps: **1. Find the best fixes** (ranked list; "Try the selected fix" or "Try all fixes"),
+**2. See the effect** (large before/after score, per-project changes, problems fixed or newly caused),
+**3. Save the changes as patch files**. Hand-made edits are under "Show advanced".
+
 
 - **Commands** (Command pattern, with undo/redo): upgrade a library everywhere, remove a dependency, cut a
   project-to-project edge, change a parent version. Every score is recomputed. A before/after table shows the
@@ -221,6 +227,14 @@ and SVG give it:
 
 Deep links like `report.html#graphs` open a tab directly. A `<noscript>` summary keeps it readable without
 JavaScript.
+
+### PDF report
+`--pdf report.pdf` (or `--out report.pdf`, or "Export report..." in the window, where PDF is the default) writes a
+printable A4 report for people who will not run the tool: summary with the overall score and counts per severity,
+projects with the score breakdown, recommended fixes (simulated), every problem with its fix, the dependency map,
+the matrix and the failure simulation chart, policy gates, and page numbers. The PDF is produced by a small
+built-in writer (`util/PdfDocument`, written from the PDF specification), so no PDF library is needed: text stays
+selectable and searchable, and charts are embedded losslessly at print resolution.
 
 ### Any project, folder or .zip
 Nothing is tuned to the samples: the rules read standard Maven/Gradle/npm files, so any project works. A `.zip`
@@ -303,7 +317,7 @@ com.cpdra
 │   └── rules  Circular, Vulnerable, VersionConflict, SinglePointOfFailure, MissingVersion, Snapshot
 ├── analysis   RiskAnalyzer, AnalysisListener, WorkspaceLoader, ScoringModel, ProjectScore, RiskReport, Workspace,
 │              BaselineComparison, MonteCarloSimulator, Insights
-├── export     ReportExporter, Html (interactive, template resource)/Csv/Json/Sarif/CycloneDx exporters,
+├── export     ReportExporter, Html (interactive, template resource)/Pdf/Csv/Json/Sarif/CycloneDx exporters,
 │              ImageRenderer (--render-png)
 ├── sim        WhatIfCommand + Commands (Command), WhatIfSimulator (undo/redo), PomEdit, FixPlanner, AutoFix,
 │              PatchGenerator, SimulationDelta
@@ -311,7 +325,8 @@ com.cpdra
 ├── policy     Policy (parsed file), PolicyRule (one more Strategy), PolicyGates
 ├── ai         FindingExplainer (anonymised, cached), AiProvider (Strategy): BuiltInExplainer, ClaudeProvider,
 │              OpenAiCompatibleProvider (Gemini, Ollama, Groq...), AiProviders (Factory, auto-detect), AiCredentials
-├── util       Json, Xml (safe parser), Hashing, UnifiedDiff, HttpTransport, ZipInput, RepoDownloader
+├── util       Json, Xml (safe parser), PdfDocument (PDF writer), Hashing, UnifiedDiff, HttpTransport, ZipInput,
+│              RepoDownloader
 └── ui         MainWindow, GraphPanel, DsmPanel, MonteCarloPanel, WhatIfPanel, table models, SwingAnalysisListener
     ├── charts DsmModel, DsmRenderer, MonteCarloChart (shared by GUI, PNG)
     └── graph  GraphModel, ForceLayout (Fruchterman-Reingold), GraphRenderer (shared by GUI and PNG), ViewState
@@ -333,7 +348,7 @@ com.cpdra
 
 ## Tests
 
-197 JUnit 5 tests:
+201 JUnit 5 tests:
 - the 21 original test ideas, with expectations adapted where bugs were fixed;
 - a regression test per version-1 bug;
 - golden tests for the samples;
@@ -383,8 +398,8 @@ each analysis the top bar says in one sentence how bad things are and what to do
 | Projects | scores with the own/inherited/criticality breakdown, and the selected project's details |
 | Dependency map | force-directed graph; click = blast radius, double-click = animated ripple |
 | All problems | every finding, with "Explain" and "AI settings..." |
-| Matrix | dependency structure matrix (DSM); click a cell for details |
+| Matrix | dependency structure matrix (DSM) with a "How to read this grid" guide; point at a cell to read it in words |
 | Failure simulation | Monte Carlo histogram and the most critical projects |
-| Fix it (what-if) | virtual edits with undo/redo, the ranked fix plan, "Save patches..." |
+| Fix it | three steps: find the best fixes, see the effect (before/after), save the changes as patch files; undo/redo |
 | Extra checks | policy gate results, outdated libraries, GPL/AGPL licenses, hidden git change coupling |
 | Warnings | skipped files, unresolved libraries, network fallbacks |

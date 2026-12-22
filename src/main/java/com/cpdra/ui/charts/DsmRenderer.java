@@ -28,7 +28,7 @@ public final class DsmRenderer {
         }
     }
 
-    private static final int LEGEND = 30;
+    private static final int LEGEND = 52;
 
     /** Width and height the matrix needs at full cell size (to size an image to its content). */
     public static java.awt.Dimension preferredSize(DsmModel m, Graphics2D g) {
@@ -39,7 +39,7 @@ public final class DsmRenderer {
         int left = 12 + Math.min(labelWidth, 260) + 8;
         return new java.awt.Dimension(Math.max(820, left + m.size() * MAX_CELL + 24), 34 + m.size() * MAX_CELL + LEGEND + 24);
     }
-    private static final int MAX_CELL = 30;
+    private static final int MAX_CELL = 56;
 
     private DsmRenderer() {
     }
@@ -154,16 +154,18 @@ public final class DsmRenderer {
 
     private static void legend(Graphics2D g, DsmModel m, int y, int x, int width) {
         g.setStroke(new BasicStroke(1f));
-        g.setFont(ChartStyle.SMALL);
+        g.setFont(ChartStyle.LABEL);
         FontMetrics fm = g.getFontMetrics();
         int cx = 12;
-        cx = swatch(g, fm, cx, y, ChartStyle.MUTED, true, "row uses column (tint = risk of the used project)");
-        cx = swatch(g, fm, cx, y, ChartStyle.MUTED, false, "test/provided only");
-        cx = swatch(g, fm, cx, y, ChartStyle.LOOP, true, "loop edge (x = suggested cut)");
-        int above = m.marksAboveDiagonal();
+        cx = swatch(g, fm, cx, y, ChartStyle.MUTED, true, "row project uses column project (colour = risk of the used one)");
+        cx = swatch(g, fm, cx, y, ChartStyle.MUTED, false, "used only by tests");
+        swatch(g, fm, cx, y, ChartStyle.LOOP, true, "part of a loop (x = best link to cut)");
+        int y2 = y + 20;
         g.setColor(ChartStyle.INK);
-        g.drawString(above == 0 ? "No marks above the diagonal: clean layering"
-                : above + " mark(s) above the diagonal = loops", cx + 6, y + 10);
+        int above = m.marksAboveDiagonal();
+        g.drawString("Diagonal = the project itself (L / M / H = its risk level).   "
+                + (above == 0 ? "No marks above the diagonal: no loops, the layering is clean."
+                : above + " mark(s) above the diagonal: these links create loops."), 12, y2 + 10);
     }
 
     private static int swatch(Graphics2D g, FontMetrics fm, int x, int y, Color c, boolean filled, String text) {
@@ -185,7 +187,7 @@ public final class DsmRenderer {
 
     private static void letter(Graphics2D g, String s, int x, int y, int cell, Color c) {
         g.setColor(c);
-        g.setFont(ChartStyle.SMALL);
+        g.setFont(cell >= 36 ? ChartStyle.TITLE : ChartStyle.SMALL);
         FontMetrics fm = g.getFontMetrics();
         g.drawString(s, x + (cell - fm.stringWidth(s)) / 2, y + (cell + fm.getAscent()) / 2 - 1);
         g.setFont(ChartStyle.LABEL);

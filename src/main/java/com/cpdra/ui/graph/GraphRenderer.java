@@ -220,7 +220,6 @@ public final class GraphRenderer {
             g.drawString(labels[i], x + 20, y);
             x += 20 + fm.stringWidth(labels[i]) + 18;
         }
-        if (v.scale() != 1) g.drawString(String.format(java.util.Locale.ROOT, "zoom %.0f%%", v.scale() * 100), x + 10, y);
     }
 
     /** Scale and offset that fit the whole layout into a w×h area with a margin. */

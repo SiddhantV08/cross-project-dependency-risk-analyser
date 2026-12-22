@@ -162,6 +162,18 @@ Sample scores are unchanged (golden tests).
 
 Sample scores are unchanged (golden tests). 197 tests.
 
+## Phase 6: PDF report and usability
+
+| Change | Details |
+|---|---|
+| PDF report | `--pdf`, `--out x.pdf`, and the default in "Export report...": summary, project scores, simulated fix plan, all problems, map, matrix, failure simulation, policy gates, page numbers. Built-in PDF writer, no library |
+| Fix it tab | redesigned as three numbered steps with a large before/after score; plain names ("Find the best fixes", "Try all fixes", "Save the changes as patch files"); manual edits under "Show advanced"; the fix list is re-ranked after each tried fix and cleared after undo/redo so it never shows stale fixes |
+| Matrix tab | cells scale up to fill the space, a plain-language legend, hover explanations, and a "How to read this grid" panel with an example from the loaded projects |
+| Failure simulation | plain-language headline, axis labels and a "Protect X first" conclusion (also in the PNG, HTML and PDF charts) |
+| Look | native operating-system look with fonts of at least 13 pt; export runs in the background and offers to open the file |
+
+Scores are unchanged. 201 tests.
+
 ## Final comparison with version 1
 
 The same four samples were run through both CLIs (version 2 offline, `--no-m2`):

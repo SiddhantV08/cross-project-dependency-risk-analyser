@@ -15,7 +15,7 @@ patterns, security and testing. For a non-technical introduction (what it is for
 | XML | JDK DOM parser, hardened (no DTDs/external entities) | Maven poms are XML; no library needed |
 | HTTP | `java.net.http.HttpClient` | Maven Central, OSV.dev, CISA KEV, EPSS, GitHub, AI services |
 | JSON | own ~200-line reader/writer (`util.Json`) | the only JSON needs are reports and API bodies; avoids Jackson/Gson |
-| Tests | **JUnit 5** (the only dependency, test scope) | 197 tests; fakes for every network call |
+| Tests | **JUnit 5** (the only dependency, test scope) | 201 tests; fakes for every network call |
 | Build | Maven `pom.xml`, *and* a javac-only `run.sh`/`run.bat` | runs on any machine with a JDK |
 | CI | GitHub Actions (`.github/workflows/ci.yml`) | tests + scanning the samples with the tool itself |
 | Report | one self-contained HTML file: vanilla JS + SVG | opens offline, no CDN |
@@ -228,8 +228,21 @@ Why no shared key ships with the app: a key inside a public program can be copie
 are rate-limited per key. Free *keyless* public AI services were tried and rejected: during testing, one replied
 at most once every 45 seconds per network and its chat endpoint was broken.
 
+**PDF report** (`util.PdfDocument`, `export.PdfExporter`). A ~300-line PDF 1.4 writer written from the
+specification: a catalog, a page tree, the 14 standard fonts (Helvetica, so no font embedding is needed), one
+Flate-compressed content stream per page and lossless RGB image XObjects, with an exact cross-reference table
+(byte offsets). Text is wrapped with the Adobe Helvetica glyph widths. `PdfExporter` lays out the report with a
+cursor that starts a new page when a block does not fit, repeats table headers on every page, keeps headings with
+their first lines, and adds "page x of y" footers at the end. Charts reuse the same Java2D renderers as the window,
+drawn at 2x for print. A test parses the cross-reference table and checks every offset, and inflates the page
+streams to check the content.
+
 **Beginner-friendly UI** (`ui.UiHelp`). A "Start here" tab, a "What you see / What to do" banner on every tab,
-tooltips, and a one-sentence verdict after each analysis. All help texts live in one class.
+tooltips, and a one-sentence verdict after each analysis. All help texts live in one class. The "Fix it" tab is a
+guided three-step flow (find, see the effect, save) with the hand-made edits folded away; the matrix has a "how to
+read this grid" panel with an example sentence generated from the loaded projects; the failure simulation states
+its result in a sentence ("Protect X first"). The window uses the native look of the operating system with fonts
+of at least 13 pt.
 
 **Real-world hardening** (found by running real repositories, each with a regression test): build files inside a
 module's `src/` are test fixtures and are skipped; SNAPSHOT dependencies between modules of the same reactor

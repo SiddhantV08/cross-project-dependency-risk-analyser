@@ -4,7 +4,6 @@ import com.cpdra.cli.CliRunner;
 import com.cpdra.ui.MainWindow;
 
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Paths;
 
@@ -33,11 +32,7 @@ public final class Main {
             System.exit(CliRunner.ERROR);
         }
         SwingUtilities.invokeLater(() -> {
-            try {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            } catch (Exception ignored) {
-                // default look is fine
-            }
+            MainWindow.useNativeLook();
             MainWindow window = new MainWindow();
             window.setVisible(true);
             if (args.length > 0) window.startAnalysis(Paths.get(args[0]));

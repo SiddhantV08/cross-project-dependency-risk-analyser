@@ -27,8 +27,8 @@ public final class CliOptions {
             "Usage: java -cp build/classes com.cpdra.Main --cli <folder | .zip | GitHub link> [options]",
             "",
             "Reports (any number; the format can also come from --out's file name):",
-            "  --out <file>              .html .csv .json .sarif .cdx.json (picked by extension)",
-            "  --html <file>  --csv <file>  --json <file>  --sarif <file>  --sbom <file>",
+            "  --out <file>              .html .pdf .csv .json .sarif .cdx.json (picked by extension)",
+            "  --html <file>  --pdf <file>  --csv <file>  --json <file>  --sarif <file>  --sbom <file>",
             "  --render-png <file.png>   draw the dependency graph (and <file>-dsm.png) without a screen",
             "CI:",
             "  --fail-on <severity>      exit 1 if any finding is at least LOW|MEDIUM|HIGH|CRITICAL",
@@ -103,7 +103,7 @@ public final class CliOptions {
                     o.help = true;
                     break;
                 case "--out": o.outputs.add(path(args, ++i, a)); break;
-                case "--html": case "--csv": case "--json": case "--sarif": case "--sbom":
+                case "--html": case "--pdf": case "--csv": case "--json": case "--sarif": case "--sbom":
                     o.typedOutputs.add(new String[]{a.substring(2), path(args, ++i, a).toString()});
                     break;
                 case "--render-png": o.renderPng = path(args, ++i, a); break;

@@ -53,10 +53,10 @@ final class UiHelp {
             "Projects at the top of the ranking are the ones to protect best (tests, reviews, monitoring).",
             "Monte Carlo simulation of failures spreading");
     static final Tab WHAT_IF = new Tab(
-            "Try fixes without touching any files: upgrade a library, remove a dependency, cut a loop. "
-                    + "Scores are recalculated instantly. Undo/Redo work like in a text editor.",
-            "Easiest start: press \"Compute fix plan\" (best fixes first), then \"Apply whole plan\" to see the "
-                    + "new score. \"Save patches...\" writes the changes as files you can review and apply.",
+            "A safe practice area: the app pretends fixes were made and recalculates every score. "
+                    + "Nothing on disk changes. Undo and Redo work like in a text editor.",
+            "Step 1: press \"Find the best fixes\", then \"Try all fixes\" (or try one). Step 2: compare the scores. "
+                    + "Step 3: \"Save the changes as patch files\" for a developer to apply.",
             "Simulate fixes and get a ranked fix plan");
     static final Tab EXTRA = new Tab(
             "Checks that do not change the score: libraries with newer versions, licenses that may be a legal "
@@ -102,7 +102,7 @@ final class UiHelp {
             return level + ": only minor problems. See \"All problems\" when you have time.";
         }
         return level + ": " + urgent + " serious problem(s). Worst project: " + worst.getProject().getName()
-                + " (" + worst.getScore() + "/100). Go to \"Fix it (what-if)\" and press \"Compute fix plan\".";
+                + " (" + worst.getScore() + "/100). Go to \"Fix it\" and press \"Find the best fixes\".";
     }
 
     /** The "Start here" tab: what the app is for, in three steps, without jargon. */
@@ -137,9 +137,9 @@ final class UiHelp {
                   "Open GitHub link..." (paste a repository address), or pick an example and press "Load sample".</li>
               <li><b>Read the result</b>: the dark bar at the top gives the score and one sentence on what to do.
                   "Projects" lists the projects, worst first; "All problems" lists every problem with its fix.</li>
-              <li><b>Fix it</b>: in "Fix it (what-if)", press "Compute fix plan". The app tries each fix for you and
-                  shows how much the score drops. "Save patches..." writes the changes as files. Your own files
-                  are never changed.</li>
+              <li><b>Fix it</b>: in "Fix it", press "Find the best fixes", then "Try all fixes". The app tries each
+                  fix for you and shows how much the score drops. "Save the changes as patch files" writes them as
+                  files for a developer. Your own files are never changed.</li>
             </ol>
 
             <h2>What the scores mean</h2>
@@ -167,7 +167,7 @@ final class UiHelp {
               <tr><td><b>All problems</b></td><td>every problem with its fix; "Explain" for a plain explanation</td></tr>
               <tr><td><b>Matrix</b></td><td>the same map as a grid, for big systems</td></tr>
               <tr><td><b>Failure simulation</b></td><td>which projects cause the most damage when they fail</td></tr>
-              <tr><td><b>Fix it (what-if)</b></td><td>try fixes safely, get a ranked fix plan, save patches</td></tr>
+              <tr><td><b>Fix it</b></td><td>try fixes safely, get a ranked fix plan, save patches</td></tr>
               <tr><td><b>Extra checks</b></td><td>outdated libraries, risky licenses, your team's policy</td></tr>
               <tr><td><b>Warnings</b></td><td>files that could not be read</td></tr>
             </table>
@@ -176,6 +176,7 @@ final class UiHelp {
             <ul>
               <li>Everything works <b>offline</b>. Tick "Online" for the newest security and version data.</li>
               <li>The app only <b>reads</b> your files; it never changes them.</li>
+              <li><b>Export report...</b> saves a PDF to print or email (or a web page, or a spreadsheet).</li>
               <li>Hover over a tab name or button for a short explanation. Every tab starts with a blue
                   "What you see / What to do" box.</li>
               <li>Want the full story? See docs/BEGINNERS-GUIDE.md (no jargon) and docs/TECHNICAL-GUIDE.md.</li>

@@ -324,6 +324,11 @@ public class GraphPanel extends JPanel {
         protected void paintComponent(Graphics g) {
             if (fitPending && !positions.isEmpty() && getWidth() > 0) fitToWindow();
             GraphRenderer.paint((Graphics2D) g.create(), model, positions, view, getWidth(), getHeight());
+            if (view.scale() != 1) {   // only meaningful on screen, so not part of the shared renderer
+                String zoom = String.format(java.util.Locale.ROOT, "zoom %.0f%%", view.scale() * 100);
+                g.setColor(new java.awt.Color(100, 116, 139));
+                g.drawString(zoom, getWidth() - g.getFontMetrics().stringWidth(zoom) - 12, getHeight() - 10);
+            }
         }
     }
 }

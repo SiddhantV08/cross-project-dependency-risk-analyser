@@ -39,12 +39,14 @@ public final class MonteCarloChart {
         // headline
         g.setColor(ChartStyle.INK);
         g.setFont(ChartStyle.TITLE);
-        g.drawString(String.format("Expected projects affected per period: %.2f  (± %.2f)   ·   chance that anything breaks: %.0f%%   ·   %,d trials",
-                mc.expectedAffected(), mc.stdDev(), mc.probabilityAnyFailure() * 100, mc.trials()), 16, 24);
+        g.drawString(String.format(java.util.Locale.ROOT, "On average %.1f project(s) go down per period. "
+                        + "In %.0f%% of the simulated periods at least one project failed.",
+                mc.expectedAffected(), mc.probabilityAnyFailure() * 100), 16, 24);
         g.setFont(ChartStyle.SMALL);
         g.setColor(ChartStyle.MUTED);
-        g.drawString("Each project fails with probability = its score/100 × " + report.getConfig().getMaxFailureProbability()
-                + "; a failure breaks every project that depends on it. Seeded, so runs are repeatable.", 16, 42);
+        g.drawString(String.format(java.util.Locale.ROOT, "%,d simulated periods. Riskier projects fail more often "
+                + "(a score of 100 fails in %.0f%% of periods), and a failure also breaks every project that depends on it.",
+                mc.trials(), report.getConfig().getMaxFailureProbability() * 100), 16, 42);
 
         int split = width / 2;
         histogram(g, mc, 16, 64, split - 32, height - 84);
@@ -54,7 +56,7 @@ public final class MonteCarloChart {
     private static void histogram(Graphics2D g, MonteCarloResult mc, int x, int y, int w, int h) {
         g.setFont(ChartStyle.TITLE);
         g.setColor(ChartStyle.INK);
-        g.drawString("Projects broken in one trial", x, y);
+        g.drawString("How many projects broke in each simulated period", x, y);
         int[] hist = mc.histogram();
         int last = hist.length - 1;
         while (last > 0 && hist[last] == 0) last--;
@@ -114,13 +116,13 @@ public final class MonteCarloChart {
         g.setColor(ChartStyle.MUTED);
         g.setStroke(new BasicStroke(1f));
         g.drawLine(left, plotBottom, left + plotW, plotBottom);
-        g.drawString("projects broken (0 = a quiet period)", left, plotBottom + 26);
+        g.drawString("projects broken (0 = nothing broke)   \u00b7   bar height = share of periods", left, plotBottom + 26);
     }
 
     private static void ranking(Graphics2D g, RiskReport report, MonteCarloResult mc, int x, int y, int w, int h) {
         g.setFont(ChartStyle.TITLE);
         g.setColor(ChartStyle.INK);
-        g.drawString("Most critical projects (average projects broken by its failure)", x, y);
+        g.drawString("Which failures do the most damage (projects broken per period, on average)", x, y);
         List<Map.Entry<String, Double>> top = new ArrayList<>();
         for (Map.Entry<String, Double> e : mc.expectedImpact().entrySet()) {
             if (top.size() == TOP_PROJECTS) break;
@@ -154,8 +156,15 @@ public final class MonteCarloChart {
             g.fillRoundRect(barLeft, ry + (rowH - bh) / 2, bw, bh, 4, 4);
             g.fillRect(barLeft, ry + (rowH - bh) / 2, Math.min(4, bw), bh);   // square at the baseline
             g.setColor(ChartStyle.INK);
-            g.drawString(String.format("%.3f", e.getValue()), barLeft + bw + 6, ry + rowH / 2 + 4);
+            g.drawString(String.format(java.util.Locale.ROOT, "%.2f", e.getValue()), barLeft + bw + 6, ry + rowH / 2 + 4);
         }
+        int ty = y + 18 + top.size() * rowH + 26;
+        g.setColor(ChartStyle.INK);
+        g.setFont(ChartStyle.TITLE);
+        g.drawString("Protect " + name(report, top.get(0).getKey()) + " first.", x, ty);
+        g.setFont(ChartStyle.LABEL);
+        g.setColor(ChartStyle.MUTED);
+        g.drawString("Its failures cause the most damage: good tests, careful reviews and monitoring pay off most there.", x, ty + 18);
     }
 
     /** 1, 2, 5, 10, 20, 25, 50 ... : the smallest "round" step that is at least {@code raw}. */
