@@ -1,28 +1,58 @@
-# How it works, from scratch
+# Technical guide
 
-This explains the project for someone who has never seen it. It covers what problem it solves, every piece of
-technology in it, and how the pieces fit together.
+How the analyser works inside: the tech stack, architecture, data flow, algorithms, scoring maths, design
+patterns, security and testing. For a non-technical introduction (what it is for and how to use it), read
+[BEGINNERS-GUIDE.md](BEGINNERS-GUIDE.md) first.
 
 ---
 
-## 1. The problem
+## 0. Tech stack (and why it is this small)
 
-Modern software is not written from zero. A Java project uses dozens of **libraries** that other people wrote
-(for logging, JSON, databases...). A company has many **projects**, and they use each other too: the "billing"
-service uses the "customer" library, which uses "common-utils".
+| Layer | Choice | Why |
+|---|---|---|
+| Language | **Java 17** (records, sealed interfaces, switch expressions, text blocks) | course requirement; modern Java keeps the model code short |
+| GUI | **Swing** + Java2D | ships with the JDK; the same renderers draw the GUI and the headless PNGs |
+| XML | JDK DOM parser, hardened (no DTDs/external entities) | Maven poms are XML; no library needed |
+| HTTP | `java.net.http.HttpClient` | Maven Central, OSV.dev, CISA KEV, EPSS, GitHub, Claude API |
+| JSON | own ~200-line reader/writer (`util.Json`) | the only JSON needs are reports and API bodies; avoids Jackson/Gson |
+| Tests | **JUnit 5** (the only dependency, test scope) | 191 tests; fakes for every network call |
+| Build | Maven `pom.xml`, *and* a javac-only `run.sh`/`run.bat` | runs on any machine with a JDK |
+| CI | GitHub Actions (`.github/workflows/ci.yml`) | tests + scanning the samples with the tool itself |
+| Report | one self-contained HTML file: vanilla JS + SVG | opens offline, no CDN |
 
-That web of "who uses what" is the **dependency graph**. It hides risks nobody sees by looking at one project:
+No framework, no database, no server. Each external service is optional and sits behind one interface
+(`HttpTransport`), so tests swap it for a fake.
 
-| Risk | Example |
-|---|---|
-| Vulnerable library | a project uses log4j 2.14.1, which has **Log4Shell** (attackers can run code on your server) |
-| Circular dependency | A needs B, B needs C, C needs A: none can be built or released alone |
-| Single point of failure | 30 projects depend on "core": one bug there breaks all 30 |
-| Version conflict | two projects use different versions of the same library, so behaviour differs |
-| Missing / SNAPSHOT version | the build may pick a different version tomorrow, so builds are not repeatable |
+## 1. Architecture
 
-The app reads all the projects in a folder, builds that graph, finds these risks, gives every project a **risk
-score from 0 to 100**, and suggests (and even writes) the fixes.
+```
+            ┌──────────────── ui (Swing) ────────────────┐     ┌──────── cli ────────┐
+            │ MainWindow, panels, UiHelp, charts, graph  │     │ CliOptions/CliRunner │
+            └──────────────────────┬─────────────────────┘     └──────────┬───────────┘
+                                   │ Observer (AnalysisListener)          │
+            ┌──────────────────────▼──────────────────────────────────────▼───────────┐
+            │ analysis: RiskAnalyzer ─ WorkspaceLoader ─ ScoringModel ─ MonteCarlo     │
+            │ sim: WhatIfSimulator (Command), FixPlanner, AutoFix, PatchGenerator      │
+            │ policy: Policy, PolicyRule, PolicyGates     ai: FindingExplainer         │
+            ├─────────────────┬──────────────────┬───────────────────┬────────────────┤
+            │ risk(+rules)    │ graph            │ vuln              │ export         │
+            │ Strategy rules  │ Tarjan, Johnson, │ built-in DB, OSV, │ HTML/CSV/JSON/ │
+            │ Template Method │ FAS, metrics     │ KEV, EPSS         │ SARIF/SBOM/PNG │
+            ├─────────────────┴──────────────────┴───────────────────┴────────────────┤
+            │ parser (pom → effective model)    resolve (transitive, repositories)     │
+            ├──────────────────────────────────────────────────────────────────────────┤
+            │ model (immutable: Version, Dependency, Project)  config  util (Json, Xml,│
+            │ HttpTransport, ZipInput, RepoDownloader, UnifiedDiff, Hashing)            │
+            └──────────────────────────────────────────────────────────────────────────┘
+```
+
+Dependencies point **downwards only**: the model knows nothing about the analysis, and the analysis knows
+nothing about Swing. That is why the same engine drives the GUI, the CLI, the HTML report and the tests. The
+rendered UML diagrams (class, sequence, activity, state, DFD) are in [diagrams/](diagrams/).
+
+The core is a **pure function**: `RiskAnalyzer.analyze(Workspace) -> RiskReport`. All I/O (reading files,
+downloads) happens before it, in `WorkspaceLoader`. Because both objects are immutable, the what-if simulator can
+call it again on an edited copy, and undo is simply "keep the previous workspace".
 
 ## 2. Maven and pom.xml (the input)
 
@@ -57,7 +87,7 @@ complicated than this, and the parser handles all of the following:
 ## 3. The pipeline (what happens when you press "Analyse")
 
 ```
-folder/zip ──► 1. find build files ──► 2. parse XML ──► 3. resolve versions (parents, properties, BOMs)
+folder/zip/GitHub link ──► 1. find build files ──► 2. parse XML ──► 3. resolve versions (parents, properties, BOMs)
           ──► 4. resolve transitive dependencies ──► 5. build the graph ──► 6. run the risk rules
           ──► 7. score projects ──► 8. simulate fixes / Monte Carlo ──► 9. show (GUI) or export (HTML, JSON...)
 ```
@@ -69,8 +99,8 @@ folder/zip ──► 1. find build files ──► 2. parse XML ──► 3. res
 | 3 | `parser` (EffectiveModelBuilder) | computes the "effective" pom the way Maven does: walks the parent chain, fills in `${properties}`, applies managed versions and BOMs |
 | 4 | `resolve` | reads library poms from `~/.m2`, the bundled mock repository, or Maven Central (`--online`), using Maven's rules: nearest version wins, exclusions, optional, scope propagation |
 | 5 | `graph` | nodes = projects and libraries, edges = "uses" |
-| 6 | `risk.rules` | six rules, each a separate class |
-| 7 | `analysis` (RiskScorer) | the score formula (section 5) |
+| 6 | `risk.rules`, `policy` | six built-in rules plus the policy-file rules, each a separate Strategy class |
+| 7 | `analysis` (ScoringModel) | the score formula (section 5) |
 | 8 | `sim`, `analysis` | what-if simulator, fix plan, Monte Carlo |
 | 9 | `ui`, `export` | Swing window; HTML, CSV, JSON, SARIF and SBOM files |
 
@@ -128,6 +158,7 @@ Full details are in [SCORING.md](SCORING.md). In short:
 | **Command** | what-if edits (`WhatIfCommand`) with undo/redo | each edit is an object that can be replayed or undone |
 | **Composite** | `ChainRepository` (several repositories act as one), `Commands.All` | treat a group like a single item |
 | **Decorator** | `SwingAnalysisListener` moves callbacks onto the GUI thread | thread safety in one place |
+| **Strategy (again)** | `PolicyRule` is built from the policy file and runs like any built-in rule; `HttpTransport` is swapped for fakes in tests | new behaviour without touching the engine |
 
 **Immutability**: configuration, findings and projects never change after they are created. The simulator
 therefore makes edited *copies*, which is what makes undo/redo and background threads safe.
@@ -144,6 +175,10 @@ The input is untrusted (someone else's zip or repo), so the tool defends itself:
 - **Zips**: "zip slip" entries are refused, size and entry count are capped, and only build files are unpacked.
 - **Patches**: the tool *never* edits your poms. It writes `.patch` files that you review and apply yourself.
 - **HTML report**: every name is escaped, and the embedded JSON cannot close its `<script>` tag.
+- **Links**: only https GitHub/zip links; user:password URLs and `..` sub-paths are refused; downloads are capped at
+  500 MB; `GITHUB_TOKEN` is only ever sent to api.github.com.
+- **AI**: credentials come from the environment or the `ant` sign-in and are never stored; project names are
+  anonymised (whole-word matching) before anything leaves the machine; the GUI shows the exact text first.
 
 ## 9. Output formats
 
@@ -156,6 +191,70 @@ The input is untrusted (someone else's zip or repo), so the tool defends itself:
 | **SARIF** | the standard format GitHub code scanning reads, so findings show up in pull requests |
 | **CycloneDX SBOM** | "Software Bill of Materials", the industry-standard list of everything you ship |
 | exit codes 0/1/2 | CI pipelines: `--fail-on HIGH` fails the build when a HIGH finding appears |
+
+## 9a. Newer features, technically
+
+**Policy file** (`policy` package). `Policy.parse` turns `.cpdra-policy.json` into an immutable object; bad
+entries become warnings, never exceptions. Its rules run as one more Strategy (`PolicyRule`) inside the same
+Template Method, so they are scored, suppressible and exported for free. It reuses the license and staleness code
+from `Insights` (refactored to work from graph + repository, so it can run *during* the analysis). Gates are
+evaluated after scoring (`PolicyGates`) and attached to the immutable report; the CLI turns a failed gate into
+exit code 1.
+
+**GitHub links** (`util.RepoDownloader`). The link is parsed into a `Target` (owner/repo/ref/sub-folder),
+downloaded as GitHub's zipball through `api.github.com` (no git needed), streamed to disk with a size cap, then
+unpacked by `ZipInput`, which writes **only build files**. That is safer and faster than cloning, because source
+code is never written to disk. Sub-folder links resolve inside the single top folder GitHub puts in its archives.
+
+**Staleness** (`resolve.MavenMetadata`, `Insights.staleness`). `maven-metadata.xml` lists every published version
+of a library; `PomRepository.availableVersions` reads it from local repositories or Maven Central (24 h cache).
+The newest *comparable* stable version is chosen: same flavour (`-jre` stays `-jre`), no pre-releases, and no
+date-style versions like `20040616`, which Maven ordering would otherwise rank above `3.2.2`.
+
+**Explain with AI** (`ai` package). One HTTPS POST to the Claude Messages API (`claude-opus-5-5`, effort
+`medium`, server-side refusal fallback), built with the project's own JSON writer, because the official Java SDK
+would break the no-dependency rule. Only `text` content blocks are read (thinking/fallback blocks are skipped).
+`stop_reason` is checked (`refusal`, `max_tokens`), and HTTP errors map to readable messages (401 → sign in,
+429/529 → retry later). Answers are cached under a SHA-256 of model + system prompt + prompt.
+
+**Beginner-friendly UI** (`ui.UiHelp`). A "Start here" tab, a "What you see / What to do" banner on every tab,
+tooltips, and a one-sentence verdict after each analysis. All help texts live in one class.
+
+**Real-world hardening** (found by running real repositories, each with a regression test): build files inside a
+module's `src/` are test fixtures and are skipped; SNAPSHOT dependencies between modules of the same reactor
+build are normal and no longer flagged; when a parent/BOM can't be read offline, one LOW "unverifiable" finding
+per project replaces dozens of false "missing version" findings.
+
+## 9b. Testing strategy
+
+| Kind | Examples |
+|---|---|
+| Regression | one test per version-1 bug (long numeric versions, inherited properties, missed cycles, wrong CVE ranges) and per real-world issue |
+| Golden | the exact scores and findings of the 5 sample systems are locked in |
+| Property / fuzz | 200 random diffs must round-trip; random garbage poms must never throw out of the loader |
+| Scale | Tarjan and Johnson on 20,000-node chains and rings (proves the iterative versions) |
+| Integration | patches are applied to a temp copy and re-analysed: the score must equal the simulated one |
+| Fakes, never network | recorded OSV/KEV/EPSS/Maven Central files, a fake GitHub, a fake Claude API |
+| Headless UI | charts and graph rendered to PNG; HTML checked for self-containment and script injection |
+
+Run: `mvn test`, or `sh run-tests.sh` without Maven. CI runs both paths on every push.
+
+## 9c. Performance (measured on a laptop)
+
+| Input | Projects | Time |
+|---|---|---|
+| sample systems | 4–10 | well under 1 s (incl. 10,000 Monte Carlo trials) |
+| spring-petclinic-microservices (GitHub link, incl. download) | 9 | ~3 s |
+| Apache Maven repository (1,600 pom files) | 97 | 2.5 s |
+
+## 9d. How to extend it
+
+- **A new rule:** extend `AbstractRiskRule`, implement `findRisks(context, results)`, and register it in
+  `RiskAnalyzer.withDefaultRules`. Scoring, suppressions, every export and the fix planner pick it up automatically.
+- **A new ecosystem:** implement a parser and add it to `ParserFactory` (`package.json` and `build.gradle` are
+  examples).
+- **A new report format:** implement `ReportExporter` and add it to `forFile`/`forFormat`.
+- **A new vulnerability source:** implement `VulnerabilitySource` and combine it with `CombinedVulnerabilitySource`.
 
 ## 10. Why there is no machine-learning model (and where one *could* fit)
 

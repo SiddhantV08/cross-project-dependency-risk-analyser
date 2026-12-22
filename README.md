@@ -31,7 +31,9 @@ It then *simulates* fixes, ranks them by risk removed per unit of effort, and wr
 - **Simple stack:** Java 17 + the JDK only (Swing, java.net.http, the built-in XML parser). The only dependency
   is JUnit 5, for tests. About 14k lines of code and 191 tests.
 
-New to the project? [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains it from scratch.
+**New to all this?** Start with [docs/BEGINNERS-GUIDE.md](docs/BEGINNERS-GUIDE.md) (no jargon: what it is for and
+how to use it). **Technical details** (architecture, algorithms, maths, patterns, testing) are in
+[docs/TECHNICAL-GUIDE.md](docs/TECHNICAL-GUIDE.md).
 [CHANGES.md](CHANGES.md) lists every difference from version 1 (`../dependency-risk-analyser/`), and
 [PROGRESS.md](PROGRESS.md) tracks what is done.
 
@@ -155,7 +157,7 @@ also given. A `GITHUB_TOKEN` environment variable, if set, is sent to api.github
 repositories and a higher rate limit).
 
 ### Explain with AI (optional)
-In the "All risks" tab, select a finding and press **Explain with AI** (CLI: `--explain 3`). Claude
+In the "All problems" tab, select a finding and press **Explain with AI** (CLI: `--explain 3`). Claude
 (`claude-opus-5-5`, through the Messages API over plain `java.net.http`) answers four things: what the finding
 means, why it matters, how to fix it, and a workaround if you can't fix it yet.
 - **Privacy:** before anything is sent, your project keys and names are replaced with `internal-module-N` (whole
@@ -223,7 +225,7 @@ include them). When a parent or BOM such as `spring-boot-starter-parent` cannot 
 reports one LOW "could not be checked" finding per project instead of accusing every dependency;
 `--online` or a filled `~/.m2` removes the uncertainty. Real repositories used as a check (not in the tests):
 spring-petclinic-microservices (9 projects) and Apache Maven (97 modules after skipping 1,500 fixture poms,
-2.5 s). See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for a from-scratch explanation.
+2.5 s). See [docs/TECHNICAL-GUIDE.md](docs/TECHNICAL-GUIDE.md) for the internals.
 
 ### Insights (informational, not scored)
 `--insights` (and the **Insights** tab) shows **outdated libraries**: the newest stable release is read from
@@ -365,13 +367,17 @@ java -jar plantuml.jar -tpng -o .. docs/diagrams/src/*.puml
 
 ## GUI tabs
 
+Every tab starts with a blue "What you see / What to do" box, every tab name and button has a tooltip, and after
+each analysis the top bar says in one sentence how bad things are and what to do first.
+
 | Tab | What it shows |
 |---|---|
+| Start here | a plain-English introduction, a 3-step how-to, and a one-click example |
 | Projects | scores with the own/inherited/criticality breakdown, and the selected project's details |
-| Dependency graph | force-directed graph; click = blast radius, double-click = animated ripple |
-| All risks | every finding, with "Explain with AI" |
-| Matrix (DSM) | dependency structure matrix; click a cell for details |
-| Blast radius simulation | Monte Carlo histogram and most critical projects |
-| What-if & fix plan | virtual edits with undo/redo, the ranked fix plan, "Save patches..." |
-| Insights | policy gate results, outdated libraries, GPL/AGPL licenses, hidden git change coupling |
+| Dependency map | force-directed graph; click = blast radius, double-click = animated ripple |
+| All problems | every finding, with "Explain with AI" |
+| Matrix | dependency structure matrix (DSM); click a cell for details |
+| Failure simulation | Monte Carlo histogram and the most critical projects |
+| Fix it (what-if) | virtual edits with undo/redo, the ranked fix plan, "Save patches..." |
+| Extra checks | policy gate results, outdated libraries, GPL/AGPL licenses, hidden git change coupling |
 | Warnings | skipped files, unresolved libraries, network fallbacks |
