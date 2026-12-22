@@ -1,6 +1,6 @@
 # Cross-Project Dependency Risk Analyser
 
-[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![CI](https://github.com/SiddhantV08/cross-project-dependency-risk-analyser/actions/workflows/ci.yml/badge.svg)](https://github.com/SiddhantV08/cross-project-dependency-risk-analyser/actions/workflows/ci.yml)
 
 A Java 17 desktop app and CLI that scans a whole folder of Maven projects (or a `.zip`, or a GitHub link), builds
 the dependency graph **between** them, and finds the risks no single project shows: vulnerable libraries (also deep
