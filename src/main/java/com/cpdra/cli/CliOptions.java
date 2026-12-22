@@ -35,6 +35,8 @@ public final class CliOptions {
             "  --baseline <old.json>     compare with an earlier --json report (new / resolved / unchanged)",
             "  --fail-on-new             with --baseline: exit 1 only for NEW findings (at --fail-on level, default LOW)",
             "  --ignore-file <file>      suppression file (default: <folder>/.cpdra-ignore)",
+            "  --explain <n|fingerprint> explain finding n (1 = first listed) with Claude (uses the network; your",
+            "                            project names are anonymised; needs ant auth login or ANTHROPIC_API_KEY)",
             "  --policy <file>           policy rules + gates (default: <folder>/.cpdra-policy.json); a failed gate exits 1",
             "Resolution:",
             "  --online                  use Maven Central, OSV.dev, CISA KEV and EPSS (cached in ~/.cpdra/cache)",
@@ -76,6 +78,7 @@ public final class CliOptions {
     boolean scanSrc;
     TestScopePolicy testScope;
     boolean fixPlan;
+    String explain;                    // finding number (1 = first listed) or fingerprint
     boolean insights;
     Path patchesDir;
     Integer trials;
@@ -124,6 +127,7 @@ public final class CliOptions {
                     }
                     break;
                 case "--fix-plan": o.fixPlan = true; break;
+                case "--explain": o.explain = value(args, ++i, a); break;
                 case "--insights": o.insights = true; break;
                 case "--patches": o.patchesDir = path(args, ++i, a); break;
                 case "--trials": o.trials = number(args, ++i, a); break;

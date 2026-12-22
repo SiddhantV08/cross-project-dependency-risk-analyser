@@ -134,6 +134,7 @@ public final class CliRunner {
         printSummary(report, o.quiet);
         if (o.fixPlan) printFixPlan(report);
         if (o.insights) printInsights(report);
+        if (o.explain != null && !explain(report, o.explain, config, o.quiet)) return ERROR;
         if (o.patchesDir != null) writePatches(report, o.patchesDir);
 
         for (Path p : o.outputs) save(ReportExporter.forFile(p), report, p);
@@ -171,6 +172,39 @@ public final class CliRunner {
             }
         }
         return code;
+    }
+
+    /** --explain: one finding explained by Claude. Returns false on a usage or API problem. */
+    private boolean explain(RiskReport report, String which, AnalysisConfig config, boolean quiet) {
+        List<com.cpdra.risk.RiskFinding> all = report.getFindings();
+        com.cpdra.risk.RiskFinding f = null;
+        if (which.matches("\\d+")) {
+            int n = Integer.parseInt(which);
+            if (n >= 1 && n <= all.size()) f = all.get(n - 1);
+        } else {
+            for (com.cpdra.risk.RiskFinding x : all) if (x.getFingerprint().startsWith(which)) { f = x; break; }
+        }
+        if (f == null) {
+            err.println("Error: --explain " + which + ": no such finding (there are " + all.size() + ")");
+            return false;
+        }
+        if (!quiet) {
+            out.println();
+            out.println("Sent to the Claude API (your project names anonymised):");
+            out.print(com.cpdra.ai.FindingExplainer.prompt(f, report).indent(2));
+        }
+        try {
+            com.cpdra.ai.FindingExplainer.Explanation e = new com.cpdra.ai.FindingExplainer(transport,
+                    com.cpdra.ai.AiCredentials.resolve(),
+                    config.getCacheDir() == null ? null : config.getCacheDir().resolve("ai")).explain(f, report);
+            out.println();
+            out.println("AI explanation (" + e.model() + (e.cached() ? ", cached" : "") + "; check important facts):");
+            out.println(e.text().indent(2));
+            return true;
+        } catch (IOException e) {
+            err.println("Error: " + e.getMessage());
+            return false;
+        }
     }
 
     private static List<Map<String, Object>> fixPlanMaps(RiskReport report) {

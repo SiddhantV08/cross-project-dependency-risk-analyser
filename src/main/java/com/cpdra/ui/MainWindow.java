@@ -169,7 +169,7 @@ public class MainWindow extends JFrame implements AnalysisListener {
 
         tabs.addTab("Projects", projectsTab);
         tabs.addTab("Dependency graph", graphPanel);
-        tabs.addTab("All risks", new JScrollPane(riskTable));
+        tabs.addTab("All risks", risksTab());
         tabs.addTab("Matrix (DSM)", dsmPanel);
         tabs.addTab("Blast radius simulation", monteCarloPanel);
         tabs.addTab("What-if & fix plan", whatIfPanel);
@@ -423,5 +423,72 @@ public class MainWindow extends JFrame implements AnalysisListener {
         long failed = gates.stream().filter(g -> Boolean.FALSE.equals(g.get("passed"))).count();
         return failed == 0 ? "  |  policy: all " + gates.size() + " gates passed"
                 : "  |  policy: " + failed + " of " + gates.size() + " gates FAILED";
+    }
+
+    // ---------- AI explanation (optional, uses the network only when the button is pressed) ----------
+
+    private final javax.swing.JTextArea aiText = new javax.swing.JTextArea(
+            "Select a finding and press \"Explain with AI\" for a plain-English explanation and a workaround.");
+    private boolean aiConsentGiven;
+
+    private JPanel risksTab() {
+        JButton explain = new JButton("Explain with AI");
+        explain.setToolTipText("Sends the finding (library, version, CVE, text; your project names anonymised) to Claude");
+        explain.addActionListener(e -> explainSelected());
+        aiText.setEditable(false);
+        aiText.setLineWrap(true);
+        aiText.setWrapStyleWord(true);
+        aiText.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
+        JPanel bottom = new JPanel(new java.awt.BorderLayout(6, 6));
+        bottom.add(explain, java.awt.BorderLayout.WEST);
+        bottom.add(new JScrollPane(aiText), java.awt.BorderLayout.CENTER);
+        bottom.setPreferredSize(new java.awt.Dimension(100, 190));
+        JPanel tab = new JPanel(new java.awt.BorderLayout());
+        javax.swing.JSplitPane split = new javax.swing.JSplitPane(javax.swing.JSplitPane.VERTICAL_SPLIT,
+                new JScrollPane(riskTable), bottom);
+        split.setResizeWeight(0.75);
+        tab.add(split, java.awt.BorderLayout.CENTER);
+        return tab;
+    }
+
+    private void explainSelected() {
+        int row = riskTable.getSelectedRow();
+        RiskReport report = currentReport;
+        com.cpdra.risk.RiskFinding f = row < 0 || report == null ? null
+                : riskModel.getRow(riskTable.convertRowIndexToModel(row));
+        if (f == null) {
+            aiText.setText("Select a finding in the table first.");
+            return;
+        }
+        String prompt = com.cpdra.ai.FindingExplainer.prompt(f, report);
+        if (!aiConsentGiven) {
+            int ok = javax.swing.JOptionPane.showConfirmDialog(this,
+                    "This sends the following to the Claude API (Anthropic).\nYour project names are replaced by labels.\n\n"
+                            + prompt + "\nContinue?", "Explain with AI", javax.swing.JOptionPane.OK_CANCEL_OPTION);
+            if (ok != javax.swing.JOptionPane.OK_OPTION) return;
+            aiConsentGiven = true;   // asked once per session
+        }
+        aiText.setText("Asking Claude ...");
+        Path cache = com.cpdra.config.AppSettings.getInstance().toAnalysisConfig().getCacheDir();
+        new SwingWorker<com.cpdra.ai.FindingExplainer.Explanation, Void>() {
+            @Override
+            protected com.cpdra.ai.FindingExplainer.Explanation doInBackground() throws Exception {
+                return new com.cpdra.ai.FindingExplainer(new com.cpdra.util.JdkHttpTransport(),
+                        com.cpdra.ai.AiCredentials.resolve(), cache == null ? null : cache.resolve("ai")).explain(f, report);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    com.cpdra.ai.FindingExplainer.Explanation e = get();
+                    aiText.setText(e.text() + "\n\n(" + e.model() + (e.cached() ? ", cached" : "")
+                            + ". AI can be wrong: check important facts.)");
+                } catch (Exception e) {
+                    Throwable c = e.getCause() != null ? e.getCause() : e;
+                    aiText.setText("Could not get an explanation: " + c.getMessage());
+                }
+                aiText.setCaretPosition(0);
+            }
+        }.execute();
     }
 }
