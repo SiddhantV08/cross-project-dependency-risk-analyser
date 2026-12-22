@@ -5,7 +5,6 @@ import com.cpdra.model.Project;
 import com.cpdra.risk.RiskFinding;
 import com.cpdra.util.Hashing;
 import com.cpdra.util.HttpTransport;
-import com.cpdra.util.Json;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -18,23 +17,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Optional AI help (off unless the user asks): explains one finding in plain English and suggests a
- * workaround, using Claude through the Messages API.
+ * "Explain this finding": a plain-English explanation and a workaround, from an {@link AiProvider}
+ * (Claude, Google Gemini, Ollama, ... or the built-in explainer that needs no AI at all).
  *
  * <p>Privacy: before anything is sent, the names of the user's own projects are replaced by neutral labels
  * ("internal-module-1"). Only public facts go out: library coordinates, versions, CVE ids, the rule and
  * the finding text. The exact text sent is available via {@link #prompt} so the UI can show it.
- *
- * <p>Plain JDK: the request is built with the project's own JSON writer and sent over java.net.http
- * (the official Java SDK would add dependencies, which this course project does not allow).
- * Answers are cached on disk by a hash of model + prompt, so the same finding is never paid for twice.
+ * Answers are cached on disk by a hash of provider + model + prompt, so the same question is never sent twice.
  */
 public final class FindingExplainer {
 
-    public static final String API_URL = "https://api.anthropic.com/v1/messages";
-    public static final String MODEL = "claude-opus-5-5";
-    static final String API_VERSION = "2026-10-21";
-    static final String FALLBACK_BETA = "server-side-fallback-2026-07-01";
+    public static final String API_URL = ClaudeProvider.API_URL;
+    public static final String MODEL = ClaudeProvider.MODEL;
 
     static final String SYSTEM = String.join("\n",
             "You help software developers understand findings from a dependency risk analyser for Java/Maven projects.",
@@ -47,19 +41,27 @@ public final class FindingExplainer {
             "Only state facts you are confident about. If you are unsure about a CVE detail, say so instead of guessing.",
             "Project names such as internal-module-1 are anonymised on purpose; refer to them as they are written.");
 
-    public record Explanation(String text, String model, boolean cached) {
+    /** @param source who answered, e.g. "Google Gemini (gemini-flash-latest)" */
+    public record Explanation(String text, String source, boolean cached) {
+        /** Kept for older callers. */
+        public String model() { return source; }
     }
 
-    private final HttpTransport http;
-    private final AiCredentials credentials;
+    private final AiProvider provider;
     private final Path cacheDir;
 
     /** @param cacheDir where answers are cached (null = no cache) */
-    public FindingExplainer(HttpTransport http, AiCredentials credentials, Path cacheDir) {
-        this.http = http;
-        this.credentials = credentials;
+    public FindingExplainer(AiProvider provider, Path cacheDir) {
+        this.provider = provider;
         this.cacheDir = cacheDir;
     }
+
+    /** Claude with the given credentials (null = not signed in). */
+    public FindingExplainer(HttpTransport http, AiCredentials credentials, Path cacheDir) {
+        this(new ClaudeProvider(http, credentials), cacheDir);
+    }
+
+    public AiProvider getProvider() { return provider; }
 
     /** The exact user message that would be sent for this finding (already anonymised). */
     public static String prompt(RiskFinding f, RiskReport report) {
@@ -87,68 +89,21 @@ public final class FindingExplainer {
 
     /** Explains a finding; throws IOException with a message meant for the user. */
     public Explanation explain(RiskFinding finding, RiskReport report) throws IOException {
+        if (provider instanceof BuiltInExplainer builtIn) {
+            return new Explanation(builtIn.explain(finding), provider.name(), false);
+        }
         String prompt = prompt(finding, report);
-        Path cached = cacheDir == null ? null : cacheDir.resolve(Hashing.sha256Hex(MODEL + "\n" + SYSTEM + "\n" + prompt, 40) + ".txt");
+        Path cached = cacheDir == null ? null
+                : cacheDir.resolve(Hashing.sha256Hex(provider.cacheId() + "\n" + SYSTEM + "\n" + prompt, 40) + ".txt");
         if (cached != null && Files.isRegularFile(cached)) {
-            return new Explanation(Files.readString(cached, StandardCharsets.UTF_8), MODEL, true);
+            return new Explanation(Files.readString(cached, StandardCharsets.UTF_8), provider.name(), true);
         }
-        if (credentials == null) throw new IOException("Not signed in to the Claude API. " + AiCredentials.HOW_TO);
-
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", MODEL);
-        body.put("max_tokens", 16000);
-        body.put("output_config", Json.map("effort", "medium"));
-        body.put("fallbacks", "default");   // if a safety classifier declines, the API retries on a fallback model
-        body.put("system", SYSTEM);
-        body.put("messages", List.of(Json.map("role", "user", "content", prompt)));
-
-        Map<String, String> headers = new LinkedHashMap<>(credentials.headers());
-        headers.put("anthropic-version", API_VERSION);
-        headers.put("anthropic-beta", FALLBACK_BETA);
-        HttpTransport.Response response = http.post(API_URL, headers, Json.writeCompact(body));
-        String raw = response.body() == null ? "" : new String(response.body(), StandardCharsets.UTF_8);
-        if (response.status() != 200) throw new IOException(errorMessage(response.status(), raw));
-
-        Map<String, Object> json;
-        try {
-            json = Json.parseObject(raw);
-        } catch (RuntimeException e) {
-            throw new IOException("Unexpected answer from the Claude API");
-        }
-        String stop = Json.str(json, "stop_reason");
-        if ("refusal".equals(stop)) {
-            throw new IOException("Claude declined to explain this finding. Use the tool's own fix advice instead.");
-        }
-        StringBuilder text = new StringBuilder();
-        for (Object block : Json.arr(json, "content")) {
-            if ("text".equals(Json.str(block, "type"))) text.append(Json.str(block, "text"));   // skip thinking/fallback blocks
-        }
-        if (text.length() == 0) throw new IOException("The Claude API returned no text (stop reason: " + stop + ")");
-        if ("max_tokens".equals(stop)) text.append("\n[answer was cut off]");
-        String answer = text.toString().trim();
-        String model = Json.str(json, "model");
+        String answer = provider.complete(SYSTEM, prompt);
         if (cached != null) {
             Files.createDirectories(cached.getParent());
             Files.writeString(cached, answer, StandardCharsets.UTF_8);
         }
-        return new Explanation(answer, model == null ? MODEL : model, false);
-    }
-
-    static String errorMessage(int status, String raw) {
-        String apiMessage = null;
-        try {
-            apiMessage = Json.str(Json.obj(Json.parseObject(raw), "error"), "message");
-        } catch (RuntimeException ignored) {
-            // not JSON: fall back to the status code
-        }
-        String hint = switch (status) {
-            case 401 -> "The Claude API did not accept the credentials (expired sign-in or wrong key). " + AiCredentials.HOW_TO;
-            case 403 -> "This account may not use the Claude API with this model.";
-            case 429 -> "Too many requests right now (rate limit). Try again in a minute.";
-            case 529, 503 -> "The Claude API is busy. Try again in a minute.";
-            default -> "The Claude API answered with HTTP " + status + ".";
-        };
-        return apiMessage == null || status == 401 ? hint : hint + " (" + apiMessage + ")";
+        return new Explanation(answer, provider.name(), false);
     }
 
     /** Internal project keys and names -> internal-module-1, -2, ... (longest first, so keys win over names). */

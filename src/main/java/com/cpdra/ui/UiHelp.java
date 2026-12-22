@@ -40,7 +40,7 @@ final class UiHelp {
             "A picture of how the projects depend on each other");
     static final Tab PROBLEMS = new Tab(
             "Every problem found, most serious first. CRITICAL and HIGH should be fixed soon; LOW is housekeeping.",
-            "Read the \"Fix\" column. Select a problem and press \"Explain with AI\" for a plain-English explanation.",
+            "Read the \"Fix\" column. Select a problem and press \"Explain\" for a plain-English explanation.",
             "Every problem found, with how to fix it");
     static final Tab MATRIX = new Tab(
             "The same information as the map, as a grid: a mark in row A, column B means A uses B. "
@@ -164,7 +164,7 @@ final class UiHelp {
             <table cellpadding="3">
               <tr><td><b>Projects</b></td><td>scores, worst first, and why</td></tr>
               <tr><td><b>Dependency map</b></td><td>the picture of who uses whom; click a project to see what breaks with it</td></tr>
-              <tr><td><b>All problems</b></td><td>every problem with its fix; "Explain with AI" for a plain explanation</td></tr>
+              <tr><td><b>All problems</b></td><td>every problem with its fix; "Explain" for a plain explanation</td></tr>
               <tr><td><b>Matrix</b></td><td>the same map as a grid, for big systems</td></tr>
               <tr><td><b>Failure simulation</b></td><td>which projects cause the most damage when they fail</td></tr>
               <tr><td><b>Fix it (what-if)</b></td><td>try fixes safely, get a ranked fix plan, save patches</td></tr>

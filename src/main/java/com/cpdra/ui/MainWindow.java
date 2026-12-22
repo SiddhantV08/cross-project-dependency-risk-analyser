@@ -451,27 +451,84 @@ public class MainWindow extends JFrame implements AnalysisListener {
     // ---------- AI explanation (optional, uses the network only when the button is pressed) ----------
 
     private final javax.swing.JTextArea aiText = new javax.swing.JTextArea(
-            "Select a finding and press \"Explain with AI\" for a plain-English explanation and a workaround.");
-    private boolean aiConsentGiven;
+            "Select a problem in the table and press \"Explain\" for a plain-English explanation and a workaround.\n"
+            + "It works without any setup. \"AI settings...\" lets you use a free AI model for more detailed answers.");
+    private final javax.swing.JLabel aiSourceLabel = new javax.swing.JLabel();
+    /** Destinations the user already agreed to send findings to (asked once per destination per session). */
+    private final java.util.Set<String> aiConsent = new java.util.HashSet<>();
+    private String aiChoice = "auto";
+    private String sessionGeminiKey;   // typed in "AI settings", kept in memory only, never saved
 
     private JPanel risksTab() {
-        JButton explain = new JButton("Explain with AI");
-        explain.setToolTipText("Sends the finding (library, version, CVE, text; your project names anonymised) to Claude");
+        JButton explain = new JButton("Explain");
+        explain.setToolTipText("Explains the selected problem in plain English (built-in, or with an AI model if one is set up)");
         explain.addActionListener(e -> explainSelected());
+        JButton settings = new JButton("AI settings...");
+        settings.setToolTipText("Choose who writes explanations: built-in (offline), free Google Gemini, local Ollama, or Claude");
+        settings.addActionListener(e -> aiSettings());
         aiText.setEditable(false);
         aiText.setLineWrap(true);
         aiText.setWrapStyleWord(true);
         aiText.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
+        aiSourceLabel.setFont(aiSourceLabel.getFont().deriveFont(Font.PLAIN, 11f));
+        JPanel buttons = new JPanel(new java.awt.GridLayout(0, 1, 0, 6));
+        buttons.add(explain);
+        buttons.add(settings);
+        JPanel left = new JPanel(new java.awt.BorderLayout());
+        left.add(buttons, java.awt.BorderLayout.NORTH);
         JPanel bottom = new JPanel(new java.awt.BorderLayout(6, 6));
-        bottom.add(explain, java.awt.BorderLayout.WEST);
+        bottom.add(left, java.awt.BorderLayout.WEST);
         bottom.add(new JScrollPane(aiText), java.awt.BorderLayout.CENTER);
-        bottom.setPreferredSize(new java.awt.Dimension(100, 190));
+        bottom.add(aiSourceLabel, java.awt.BorderLayout.SOUTH);
+        bottom.setPreferredSize(new java.awt.Dimension(100, 210));
+        updateAiSourceLabel();
         JPanel tab = new JPanel(new java.awt.BorderLayout());
         javax.swing.JSplitPane split = new javax.swing.JSplitPane(javax.swing.JSplitPane.VERTICAL_SPLIT,
                 new JScrollPane(riskTable), bottom);
-        split.setResizeWeight(0.75);
+        split.setResizeWeight(0.7);
         tab.add(split, java.awt.BorderLayout.CENTER);
         return tab;
+    }
+
+    private void updateAiSourceLabel() {
+        String text = switch (aiChoice) {
+            case "builtin" -> "built-in explanation (offline)";
+            case "gemini" -> "Google Gemini (free key)";
+            case "ollama" -> "Ollama on this computer";
+            case "claude" -> "Claude";
+            default -> "automatic (first one that is set up; built-in if none)";
+        };
+        aiSourceLabel.setText("  Explanations by: " + text);
+    }
+
+    /** Lets the user pick the provider and paste a free Gemini key for this session (never saved to disk). */
+    private void aiSettings() {
+        String[] labels = {
+                "Automatic (recommended): the first one that is set up, otherwise built-in",
+                "Built-in explanation: no AI, offline, always works",
+                "Google Gemini: free, online, needs a free key",
+                "Ollama: free, runs on this computer, private (install from ollama.com)",
+                "Claude: paid, best answers (ant auth login or ANTHROPIC_API_KEY)"};
+        String[] ids = {"auto", "builtin", "gemini", "ollama", "claude"};
+        javax.swing.JComboBox<String> box = new javax.swing.JComboBox<>(labels);
+        box.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ids).indexOf(aiChoice)));
+        javax.swing.JPasswordField key = new javax.swing.JPasswordField(sessionGeminiKey == null ? "" : sessionGeminiKey, 32);
+        javax.swing.JLabel help = new javax.swing.JLabel("<html>For a free Gemini key: open <b>aistudio.google.com/apikey</b>, sign in with "
+                + "a Google account,<br>press \"Create API key\" and paste it here. It is kept only until you close the app.<br>"
+                + "Before anything is sent, your project names are replaced by labels such as internal-module-1.</html>");
+        JPanel p = new JPanel(new java.awt.GridLayout(0, 1, 4, 4));
+        p.add(new javax.swing.JLabel("Who should write the explanations?"));
+        p.add(box);
+        p.add(new javax.swing.JLabel("Google Gemini key (optional):"));
+        p.add(key);
+        p.add(help);
+        int ok = javax.swing.JOptionPane.showConfirmDialog(this, p, "AI settings", javax.swing.JOptionPane.OK_CANCEL_OPTION,
+                javax.swing.JOptionPane.PLAIN_MESSAGE);
+        if (ok != javax.swing.JOptionPane.OK_OPTION) return;
+        aiChoice = ids[box.getSelectedIndex()];
+        String typed = new String(key.getPassword()).trim();
+        sessionGeminiKey = typed.isEmpty() ? null : typed;
+        updateAiSourceLabel();
     }
 
     private void explainSelected() {
@@ -480,35 +537,66 @@ public class MainWindow extends JFrame implements AnalysisListener {
         com.cpdra.risk.RiskFinding f = row < 0 || report == null ? null
                 : riskModel.getRow(riskTable.convertRowIndexToModel(row));
         if (f == null) {
-            aiText.setText("Select a finding in the table first.");
+            aiText.setText("Select a problem in the table first.");
             return;
         }
-        String prompt = com.cpdra.ai.FindingExplainer.prompt(f, report);
-        if (!aiConsentGiven) {
-            int ok = javax.swing.JOptionPane.showConfirmDialog(this,
-                    "This sends the following to the Claude API (Anthropic).\nYour project names are replaced by labels.\n\n"
-                            + prompt + "\nContinue?", "Explain with AI", javax.swing.JOptionPane.OK_CANCEL_OPTION);
-            if (ok != javax.swing.JOptionPane.OK_OPTION) return;
-            aiConsentGiven = true;   // asked once per session
-        }
-        aiText.setText("Asking Claude ...");
+        aiText.setText("Working ...");
         Path cache = com.cpdra.config.AppSettings.getInstance().toAnalysisConfig().getCacheDir();
+        String choice = aiChoice;
+        String key = sessionGeminiKey;
+        // Choosing may probe for a local Ollama, so it runs off the GUI thread too
+        new SwingWorker<com.cpdra.ai.AiProvider, Void>() {
+            @Override
+            protected com.cpdra.ai.AiProvider doInBackground() {
+                return com.cpdra.ai.AiProviders.choose(choice, new com.cpdra.util.JdkHttpTransport(), System::getenv, key);
+            }
+
+            @Override
+            protected void done() {
+                com.cpdra.ai.AiProvider provider;
+                try {
+                    provider = get();
+                } catch (Exception e) {
+                    aiText.setText("Could not start: " + (e.getCause() != null ? e.getCause() : e).getMessage());
+                    return;
+                }
+                String dest = provider.destination();
+                if (dest != null && !aiConsent.contains(dest)) {
+                    int ok = javax.swing.JOptionPane.showConfirmDialog(MainWindow.this,
+                            "This sends the following to " + provider.name() + " (" + dest + ").\n"
+                                    + "Your project names are replaced by labels.\n\n"
+                                    + com.cpdra.ai.FindingExplainer.prompt(f, report) + "\nContinue?",
+                            "Explain with AI", javax.swing.JOptionPane.OK_CANCEL_OPTION);
+                    if (ok != javax.swing.JOptionPane.OK_OPTION) {
+                        aiText.setText("Cancelled. Choose \"Built-in explanation\" in AI settings to keep everything offline.");
+                        return;
+                    }
+                    aiConsent.add(dest);   // asked once per destination per session
+                }
+                aiText.setText("Asking " + provider.name() + " ...");
+                runExplanation(provider, f, report, cache);
+            }
+        }.execute();
+    }
+
+    private void runExplanation(com.cpdra.ai.AiProvider provider, com.cpdra.risk.RiskFinding f, RiskReport report, Path cache) {
         new SwingWorker<com.cpdra.ai.FindingExplainer.Explanation, Void>() {
             @Override
             protected com.cpdra.ai.FindingExplainer.Explanation doInBackground() throws Exception {
-                return new com.cpdra.ai.FindingExplainer(new com.cpdra.util.JdkHttpTransport(),
-                        com.cpdra.ai.AiCredentials.resolve(), cache == null ? null : cache.resolve("ai")).explain(f, report);
+                return new com.cpdra.ai.FindingExplainer(provider, cache == null ? null : cache.resolve("ai")).explain(f, report);
             }
 
             @Override
             protected void done() {
                 try {
                     com.cpdra.ai.FindingExplainer.Explanation e = get();
-                    aiText.setText(e.text() + "\n\n(" + e.model() + (e.cached() ? ", cached" : "")
-                            + ". AI can be wrong: check important facts.)");
+                    boolean builtIn = provider instanceof com.cpdra.ai.BuiltInExplainer;
+                    aiText.setText(e.text() + (builtIn ? "" : "\n\n(" + e.source() + (e.cached() ? ", cached" : "")
+                            + ". AI can be wrong: check important facts.)"));
                 } catch (Exception e) {
                     Throwable c = e.getCause() != null ? e.getCause() : e;
-                    aiText.setText("Could not get an explanation: " + c.getMessage());
+                    aiText.setText("Could not get an AI explanation: " + c.getMessage()
+                            + "\n\nHere is the built-in explanation instead:\n\n" + new com.cpdra.ai.BuiltInExplainer().explain(f));
                 }
                 aiText.setCaretPosition(0);
             }

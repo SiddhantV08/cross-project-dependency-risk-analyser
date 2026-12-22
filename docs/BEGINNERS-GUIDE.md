@@ -96,7 +96,7 @@ Every tab starts with a blue box: **What you see** and **What to do**. You can a
 |---|---|
 | **Projects** | see every project's score, worst first; click one to see why |
 | **Dependency map** | see the picture; click a project to see what breaks if it breaks |
-| **All problems** | read every problem and its fix; **Explain with AI** gives a plain-English explanation |
+| **All problems** | read every problem and its fix; **Explain** gives a plain-English explanation |
 | **Matrix** | the same map as a grid (handy for very big systems) |
 | **Failure simulation** | see which projects do the most damage when they fail |
 | **Fix it (what-if)** | try fixes safely and get a ranked fix plan |
@@ -130,12 +130,18 @@ browser, with no installation. You can also save CSV (for Excel) and other forma
 
 **Does it change my files?** Never. It only reads them. Fixes are written as separate patch files.
 
-**Does it need the internet?** No. Internet is only used if you tick "Online", paste a GitHub link, or press
-"Explain with AI".
+**Does it need the internet?** No. Internet is only used if you tick "Online", paste a GitHub link, or choose an online AI model
+for "Explain".
 
-**Is "Explain with AI" safe for company code?** It sends only the problem description: library names, versions and
-the security-hole ID. Your project names are replaced by labels like "internal-module-1", and the app shows you
-the exact text before sending. It needs an Anthropic (Claude) account. Everything else works without one.
+**Does "Explain" need an account or internet?** No. Out of the box it uses a built-in explanation that works
+offline for everyone. If you want more detailed, AI-written answers, open "AI settings...":
+- **free and online:** a free Google Gemini key (get it at aistudio.google.com in a minute and paste it in);
+- **free and private:** Ollama, a program that runs an AI model on your own computer;
+- **paid:** Claude.
+
+**Is the AI option safe for company code?** It sends only the problem description: library names, versions and the
+security-hole ID. Your project names are replaced by labels like "internal-module-1", and the app shows you the
+exact text before sending. With Ollama or the built-in option, nothing leaves your computer at all.
 
 **Does it only work for the examples?** No. It reads the standard file format every Java/Maven project uses. It was
 tested on real open-source systems, including Apache Maven itself (97 modules, analysed in 2.5 seconds).

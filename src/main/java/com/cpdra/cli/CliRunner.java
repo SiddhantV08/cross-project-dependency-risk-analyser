@@ -134,7 +134,7 @@ public final class CliRunner {
         printSummary(report, o.quiet);
         if (o.fixPlan) printFixPlan(report);
         if (o.insights) printInsights(report);
-        if (o.explain != null && !explain(report, o.explain, config, o.quiet)) return ERROR;
+        if (o.explain != null && !explain(report, o.explain, o.ai, config, o.quiet)) return ERROR;
         if (o.patchesDir != null) writePatches(report, o.patchesDir);
 
         for (Path p : o.outputs) save(ReportExporter.forFile(p), report, p);
@@ -174,8 +174,8 @@ public final class CliRunner {
         return code;
     }
 
-    /** --explain: one finding explained by Claude. Returns false on a usage or API problem. */
-    private boolean explain(RiskReport report, String which, AnalysisConfig config, boolean quiet) {
+    /** --explain: one finding explained in plain English (AI if one is set up). Returns false on a problem. */
+    private boolean explain(RiskReport report, String which, String ai, AnalysisConfig config, boolean quiet) {
         List<com.cpdra.risk.RiskFinding> all = report.getFindings();
         com.cpdra.risk.RiskFinding f = null;
         if (which.matches("\\d+")) {
@@ -188,21 +188,35 @@ public final class CliRunner {
             err.println("Error: --explain " + which + ": no such finding (there are " + all.size() + ")");
             return false;
         }
+        com.cpdra.ai.AiProvider provider;
+        try {
+            provider = com.cpdra.ai.AiProviders.choose(ai, transport, System::getenv, null);
+        } catch (IllegalArgumentException e) {
+            err.println("Error: --ai: " + e.getMessage());
+            return false;
+        }
         if (!quiet) {
             out.println();
-            out.println("Sent to the Claude API (your project names anonymised):");
-            out.print(com.cpdra.ai.FindingExplainer.prompt(f, report).indent(2));
+            if (provider.destination() == null) {
+                out.println("Explaining finding " + which + " with: " + provider.name() + " (nothing leaves this computer)");
+            } else {
+                out.println("Sent to " + provider.name() + " at " + provider.destination() + " (your project names anonymised):");
+                out.print(com.cpdra.ai.FindingExplainer.prompt(f, report).indent(2));
+            }
         }
         try {
-            com.cpdra.ai.FindingExplainer.Explanation e = new com.cpdra.ai.FindingExplainer(transport,
-                    com.cpdra.ai.AiCredentials.resolve(),
+            com.cpdra.ai.FindingExplainer.Explanation e = new com.cpdra.ai.FindingExplainer(provider,
                     config.getCacheDir() == null ? null : config.getCacheDir().resolve("ai")).explain(f, report);
             out.println();
-            out.println("AI explanation (" + e.model() + (e.cached() ? ", cached" : "") + "; check important facts):");
+            boolean builtIn = provider instanceof com.cpdra.ai.BuiltInExplainer;
+            out.println((builtIn ? "Explanation" : "AI explanation") + " (" + e.source() + (e.cached() ? ", cached" : "")
+                    + (builtIn ? "" : "; AI can be wrong, check important facts") + "):");
             out.println(e.text().indent(2));
+            if (builtIn && !quiet) out.println(com.cpdra.ai.AiProviders.SETUP_HELP);
             return true;
         } catch (IOException e) {
             err.println("Error: " + e.getMessage());
+            err.println("Tip: --ai builtin always works without any setup.");
             return false;
         }
     }

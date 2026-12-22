@@ -13,9 +13,9 @@ patterns, security and testing. For a non-technical introduction (what it is for
 | Language | **Java 17** (records, sealed interfaces, switch expressions, text blocks) | course requirement; modern Java keeps the model code short |
 | GUI | **Swing** + Java2D | ships with the JDK; the same renderers draw the GUI and the headless PNGs |
 | XML | JDK DOM parser, hardened (no DTDs/external entities) | Maven poms are XML; no library needed |
-| HTTP | `java.net.http.HttpClient` | Maven Central, OSV.dev, CISA KEV, EPSS, GitHub, Claude API |
+| HTTP | `java.net.http.HttpClient` | Maven Central, OSV.dev, CISA KEV, EPSS, GitHub, AI services |
 | JSON | own ~200-line reader/writer (`util.Json`) | the only JSON needs are reports and API bodies; avoids Jackson/Gson |
-| Tests | **JUnit 5** (the only dependency, test scope) | 191 tests; fakes for every network call |
+| Tests | **JUnit 5** (the only dependency, test scope) | 197 tests; fakes for every network call |
 | Build | Maven `pom.xml`, *and* a javac-only `run.sh`/`run.bat` | runs on any machine with a JDK |
 | CI | GitHub Actions (`.github/workflows/ci.yml`) | tests + scanning the samples with the tool itself |
 | Report | one self-contained HTML file: vanilla JS + SVG | opens offline, no CDN |
@@ -211,11 +211,22 @@ of a library; `PomRepository.availableVersions` reads it from local repositories
 The newest *comparable* stable version is chosen: same flavour (`-jre` stays `-jre`), no pre-releases, and no
 date-style versions like `20040616`, which Maven ordering would otherwise rank above `3.2.2`.
 
-**Explain with AI** (`ai` package). One HTTPS POST to the Claude Messages API (`claude-opus-5-5`, effort
-`medium`, server-side refusal fallback), built with the project's own JSON writer, because the official Java SDK
-would break the no-dependency rule. Only `text` content blocks are read (thinking/fallback blocks are skipped).
-`stop_reason` is checked (`refusal`, `max_tokens`), and HTTP errors map to readable messages (401 → sign in,
-429/529 → retry later). Answers are cached under a SHA-256 of model + system prompt + prompt.
+**Explain a finding** (`ai` package). `FindingExplainer` builds the anonymised prompt and caches answers; *who*
+answers is an `AiProvider` (Strategy), chosen by `AiProviders` (Factory):
+- `BuiltInExplainer`: no AI at all. Rule-specific text filled with the finding's facts, so the feature works for
+  every user, offline, with no account.
+- `OpenAiCompatibleProvider`: one class for every service that speaks the common "chat completions" format.
+  Google Gemini (free key), a local Ollama (no key, nothing leaves the machine), Groq or OpenRouter only differ in
+  URL, key and model.
+- `ClaudeProvider`: the Claude Messages API (`claude-opus-5-5`, effort `medium`, server-side refusal fallback).
+  Only `text` blocks are read, and `stop_reason` (`refusal`, `max_tokens`) is checked.
+
+"Auto" takes the first that is set up: Claude credentials, then `GEMINI_API_KEY`, then `CPDRA_AI_URL`, then a
+running Ollama (probed at `localhost:11434/api/tags`), then built-in. HTTP errors become readable messages (401 →
+key help, 429 → free limit, 404 → unknown model), and the GUI falls back to the built-in text on any failure.
+Why no shared key ships with the app: a key inside a public program can be copied by anyone, and the free tiers
+are rate-limited per key. Free *keyless* public AI services were tried and rejected: during testing, one replied
+at most once every 45 seconds per network and its chat endpoint was broken.
 
 **Beginner-friendly UI** (`ui.UiHelp`). A "Start here" tab, a "What you see / What to do" banner on every tab,
 tooltips, and a one-sentence verdict after each analysis. All help texts live in one class.

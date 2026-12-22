@@ -25,11 +25,11 @@ It then *simulates* fixes, ranks them by risk removed per unit of effort, and wr
   verified by applying them to a copy (the measured score drop equals the simulated one).
 - **CI-ready:** exit codes, `--fail-on`, baseline diffs, a policy file with quality gates, SARIF for GitHub code
   scanning, a CycloneDX SBOM, and a GitHub Actions workflow that runs the tests and scans the samples.
-- **Optional AI:** "Explain with AI" sends one finding to Claude with your project names anonymised, and caches
-  the answer.
+- **Explain any finding:** a built-in plain-English explanation that always works, or optionally an AI model
+  (free Google Gemini, local Ollama, or Claude), with your project names anonymised.
 - **Tested on real code:** spring-petclinic-microservices and Apache Maven (97 modules in 2.5 s).
 - **Simple stack:** Java 17 + the JDK only (Swing, java.net.http, the built-in XML parser). The only dependency
-  is JUnit 5, for tests. About 14k lines of code and 191 tests.
+  is JUnit 5, for tests. About 14k lines of code and 197 tests.
 
 **New to all this?** Start with [docs/BEGINNERS-GUIDE.md](docs/BEGINNERS-GUIDE.md) (no jargon: what it is for and
 how to use it). **Technical details** (architecture, algorithms, maths, patterns, testing) are in
@@ -63,7 +63,8 @@ java -cp build/classes com.cpdra.Main --cli <folder | .zip | GitHub link> [optio
   --fail-on-new            with --baseline: exit 1 only for NEW findings (at --fail-on level, default LOW)
   --ignore-file <file>     suppressions (default <folder>/.cpdra-ignore)
   --policy <file>          policy rules + gates (default <folder>/.cpdra-policy.json); a failed gate exits 1
-  --explain <n|fingerprint> explain finding n with Claude (network; project names anonymised)
+  --explain <n|fingerprint> explain finding n in plain English
+  --ai <provider>          auto | builtin | gemini | ollama | claude | custom (who writes the explanation)
   --render-png <file.png>  draw the views without a screen: graph, <file>-libraries.png, <file>-dsm.png,
                            <file>-montecarlo.png
   --online                 OSV.dev, CISA KEV, EPSS and Maven Central (cached in ~/.cpdra/cache)
@@ -156,19 +157,25 @@ afterwards. Pasting a link is consent to that one download; the analysis itself 
 also given. A `GITHUB_TOKEN` environment variable, if set, is sent to api.github.com only (for private
 repositories and a higher rate limit).
 
-### Explain with AI (optional)
-In the "All problems" tab, select a finding and press **Explain with AI** (CLI: `--explain 3`). Claude
-(`claude-opus-5-5`, through the Messages API over plain `java.net.http`) answers four things: what the finding
-means, why it matters, how to fix it, and a workaround if you can't fix it yet.
-- **Privacy:** before anything is sent, your project keys and names are replaced with `internal-module-N` (whole
-  words only, so `log4j-core` stays intact). The window shows the exact text and asks once per session.
-- **Caching:** answers are cached in `~/.cpdra/cache/ai` by a hash of model + prompt, so the same question is
-  never paid for twice.
-- **Credentials:** sign in with Anthropic's CLI (`ant auth login`), or set `ANTHROPIC_API_KEY`. Usage is billed to
-  that Claude Console account.
-- **Errors:** missing credentials, rate limits, a busy API and refusals get clear messages. Server-side fallback
-  is enabled for refusals.
-- The rest of the app never needs the network or an account.
+### Explain a finding (works for everyone; AI optional)
+In the "All problems" tab, select a problem and press **Explain** (CLI: `--explain 3`). You get four parts: what
+it means, why it matters, how to fix it, and what to do if you can't fix it yet. Who writes the answer is a
+setting ("AI settings..." or `--ai`). Automatic mode picks the first one that is set up:
+
+| Source | Cost / setup | Where the text goes |
+|---|---|---|
+| **Built-in** (`--ai builtin`) | nothing; always works | nowhere (offline, no AI: rule-specific text filled with the finding's facts) |
+| **Google Gemini** (`--ai gemini`) | free key from aistudio.google.com (`GEMINI_API_KEY`, or paste it in the window) | Google |
+| **Ollama** (`--ai ollama`) | free; install ollama.com and download a model | nowhere (runs on your computer) |
+| **Claude** (`--ai claude`) | paid; `ant auth login` or `ANTHROPIC_API_KEY` | Anthropic |
+| **Any OpenAI-compatible service** (`--ai custom`) | `CPDRA_AI_URL` (+ `CPDRA_AI_KEY`, `CPDRA_AI_MODEL`), e.g. Groq or OpenRouter | that service |
+
+- **Privacy:** your project names are replaced with `internal-module-N` before anything is sent (whole words
+  only, so `log4j-core` stays intact). The window shows the exact text and asks once per destination.
+- **Keys** are read from the environment or typed into the window for one session. They are never saved.
+  There is deliberately no shared key built into the app: anyone could copy it from the code.
+- **Caching:** AI answers are cached in `~/.cpdra/cache/ai`, so the same question is never sent twice.
+- **If an AI service fails** (no internet, free limit reached), the window shows the built-in explanation instead.
 
 ### Graph view (GUI)
 - Force-directed layout (Fruchterman-Reingold, on a background thread; separate groups are packed side by side).
@@ -303,7 +310,8 @@ com.cpdra
 │              PatchGenerator, SimulationDelta
 ├── config     AnalysisConfig (immutable, Builder), AppSettings, SuppressionFile, TestScopePolicy
 ├── policy     Policy (parsed file), PolicyRule (one more Strategy), PolicyGates
-├── ai         FindingExplainer (Claude Messages API, anonymised, cached), AiCredentials
+├── ai         FindingExplainer (anonymised, cached), AiProvider (Strategy): BuiltInExplainer, ClaudeProvider,
+│              OpenAiCompatibleProvider (Gemini, Ollama, Groq...), AiProviders (Factory, auto-detect), AiCredentials
 ├── util       Json, Xml (safe parser), Hashing, UnifiedDiff, HttpTransport, ZipInput, RepoDownloader
 └── ui         MainWindow, GraphPanel, DsmPanel, MonteCarloPanel, WhatIfPanel, table models, SwingAnalysisListener
     ├── charts DsmModel, DsmRenderer, MonteCarloChart (shared by GUI, PNG)
@@ -326,7 +334,7 @@ com.cpdra
 
 ## Tests
 
-191 JUnit 5 tests:
+197 JUnit 5 tests:
 - the 21 original test ideas, with expectations adapted where bugs were fixed;
 - a regression test per version-1 bug;
 - golden tests for the samples;
@@ -375,7 +383,7 @@ each analysis the top bar says in one sentence how bad things are and what to do
 | Start here | a plain-English introduction, a 3-step how-to, and a one-click example |
 | Projects | scores with the own/inherited/criticality breakdown, and the selected project's details |
 | Dependency map | force-directed graph; click = blast radius, double-click = animated ripple |
-| All problems | every finding, with "Explain with AI" |
+| All problems | every finding, with "Explain" and "AI settings..." |
 | Matrix | dependency structure matrix (DSM); click a cell for details |
 | Failure simulation | Monte Carlo histogram and the most critical projects |
 | Fix it (what-if) | virtual edits with undo/redo, the ranked fix plan, "Save patches..." |

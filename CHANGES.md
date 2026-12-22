@@ -158,7 +158,9 @@ Sample scores are unchanged (golden tests).
 | CI | `.github/workflows/ci.yml`: Maven tests, the javac-only path, and scanning the samples with SARIF/HTML/SBOM artifacts |
 | HTTP layer | `HttpTransport` gained `download` (streamed, size-capped) and `post` with headers and status |
 
-Sample scores are unchanged (golden tests). 191 tests.
+| Explain for everyone | "Explain with AI" became "Explain": a built-in explanation that needs no AI, network or account, plus optional providers behind one `AiProvider` interface: Google Gemini (free key), local Ollama, Claude, or any OpenAI-compatible service (`--ai`, "AI settings..."). Keys are kept in memory only; failures fall back to the built-in text |
+
+Sample scores are unchanged (golden tests). 197 tests.
 
 ## Final comparison with version 1
 
